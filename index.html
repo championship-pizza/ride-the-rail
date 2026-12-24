@@ -197,6 +197,7 @@
   #rsplits div{font:14px/1.5 var(--mono);color:#dcdcd8;text-shadow:0 1px 4px #000}
   #rsplits u{text-decoration:none;color:#9d9d98;font-size:11px;margin-right:10px;letter-spacing:.08em}
   #rnow{font:600 17px/1.3 var(--mono);color:#fff;text-shadow:0 1px 5px #000;letter-spacing:.01em}
+  #call,#rlab,#rsplits div,#rnow{text-shadow:0 0 2px #000,0 0 4px #000,0 0 9px rgba(0,0,0,.9)}      /* (RTR51) */
   #circle{position:absolute;inset:0;z-index:6;pointer-events:none;display:grid;
           justify-items:center;align-content:start;padding-top:6vh}
   #circle b{font:700 clamp(38px,7.4vw,92px)/1 var(--serif);color:#fdfcf6;
@@ -3846,7 +3847,7 @@
 /* which build this is, printed at the foot of the home page — worth having
    when the game is installed from the home screen and there is no address
    bar to tell you */
-const VERSION = 'RTR50';
+const VERSION = 'RTR51';
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 
 /* ══ the device ═════════════════════════════════════════════════════════
@@ -4947,14 +4948,6 @@ function silkTex(d){
 /* a material in these silks: white under the texture, so the colours are the painted ones */
 function silkMat(tex, rough){ const m = mat(0xffffff, rough); m.map = tex; return m; }
 
-/* Weighted the way a real crowd dresses: mostly navy, charcoal and denim,
-   with a scatter of genuinely saturated colour and a couple of whites. The
-   old set was all mid-tones and creams, which read as pastel en masse. */
-const CLOTHES = [0x18202e,0x232a33,0x12151a,0x2b3547,0x1d4f8a,0x3a7fc0,
-                 0x8f1f1f,0xc4382c,0xa8203f,0x1f6b3a,0x46a04a,0x0f6e70,
-                 0xd4a017,0x9c4a1e,0x6b2f8a,0x4a4f58,0xf0efe9,0xdad5c8];
-const TROUSERS = [0x1c2029,0x2c2a26,0x33383f,0x1a2c40,0x413b33];
-const SKIN     = [0xf0c8a0,0xd9a172,0xa9714b,0x6b4630];
 /* The seed is chosen so the roster itself lands on 35/25/20/20 rather
    than merely tending to it — 42 bays, 30 chestnuts, 24 and 24. */
 const coatOf = i => COATS.find(c => hsh(i,1223)%100 < c.to);
@@ -5175,120 +5168,8 @@ function ribbon(samples){
   }
 })();
 
-(function crowd(){
-  const TIERS = [{w:WMAX+7.5,y:2.2,rows:3},{w:WMAX+13.5,y:5.2,rows:3},{w:WMAX+19.5,y:8.2,rows:3}];
-  const people = [];
-  /* ── what they are doing with their arms ──────────────────────────────
-     A dozen things a person in a grandstand does, written as the angle each
-     arm hangs at from the shoulder: X swings it forward (negative) or back,
-     Y takes it across his body, Z pushes it out from his side. `up` picks
-     the folded-elbow arm over the long one. The two lists are what the
-     crowd is drawn from, and a pose written twice is simply commoner. */
-  const POSES = [
-    /* 0 */ {up:0, l:[-0.06, 0.00,  0.09], r:[-0.06, 0.00, -0.09]},   // hanging, at rest
-    /* 1 */ {up:1, l:[-0.05, 0.18,  0.06], r:[-0.05,-0.18, -0.06]},   // hands in his lap
-    /* 2 */ {up:1, l:[-0.44, 0.06,  0.11], r:[-0.44,-0.06, -0.11]},   // forearms on his knees
-    /* 3 */ {up:1, l:[-0.52, 0.98,  0.02], r:[-0.52,-0.98, -0.02]},   // arms folded
-    /* 4 */ {up:0, l:[-2.70, 0.00,  0.26], r:[-0.08, 0.00, -0.10]},   // one arm up
-    /* 5 */ {up:0, l:[-0.08, 0.00,  0.10], r:[-2.70, 0.00, -0.26]},   // the other one up
-    /* 6 */ {up:0, l:[-2.58, 0.00,  0.36], r:[-2.58, 0.00, -0.36]},   // both up, cheering
-    /* 7 */ {up:1, l:[-1.42, 0.34,  0.13], r:[-1.42,-0.34, -0.13]},   // glasses to his eyes
-    /* 8 */ {up:0, l:[-1.38, 0.10,  0.16], r:[-0.10, 0.00, -0.10]},   // pointing one out
-    /* 9 */ {up:1, l:[-0.10, 0.46,  0.05], r:[-0.22,-0.05, -0.12]}    // one hand across
-  ];
-  const SEATED  = [1,1,1,1,1,2,2,2,2,3,3,3,9,9,7,7,0,4,5,6,8];
-  const UPRIGHT = [0,0,0,0,3,3,3,7,7,9,9,4,5,6,8,8,2];
-  const HAIR = [0x241c16, 0x3d2c1d, 0x6a5238, 0x141110, 0x8d857a, 0xb9a882];
-  const pick = list => list[(Math.random()*list.length)|0];
-
-  /* Who each of them is, dealt once and never touched again. The stand is
-     mostly sitting down; the rail and the infield are on their feet. They
-     face the track, which the old crowd never had to bother about because
-     a cylinder looks the same from every side. */
-  const put = (p, y, kind) => {
-    const seated = kind === 'tier' && Math.random() < 0.86;
-    const look = kind === 'infield' ? Math.atan2(p.t.rx, p.t.rz)      // the infield looks out
-                                    : Math.atan2(-p.t.rx, -p.t.rz);   // the stands look in
-    const hat = Math.random() < 0.10;
-    people.push({ p, y, seated,
-      yaw: (kind === 'infield' && Math.random() < 0.18)
-             ? Math.random()*6.28                                     // a few with their backs to it
-             : look + (Math.random()-0.5)*0.5,
-      ci:(Math.random()*CLOTHES.length)|0, ti:(Math.random()*TROUSERS.length)|0,
-      si:(Math.random()*SKIN.length)|0,
-      h:    0.94 + Math.random()*0.13,        // how tall he is
-      wide: 0.92 + Math.random()*0.17,        // how broad across the shoulders
-      hs:   0.94 + Math.random()*0.12,        // and the size of his head
-      lean: (seated ? 0.02 : -0.01) + (Math.random()-0.35)*0.14,
-      pose: pick(seated ? SEATED : UPRIGHT),
-      bare: Math.random() < 0.26,             // short sleeves
-      hat:  hat ? (Math.random()*CLOTHES.length)|0 : -1,
-      hair: hat ? -1 : (Math.random() < 0.42 ? (Math.random()*HAIR.length)|0 : -1)
-    });
-  };
-
-  /* a whole bay of the stand is left out where the chute comes through */
-  const bayClear = (u,w) => [-9,0,9].every(du => {
-    const q = loopWorld(u+du, w); return !onChute(q.x, q.z);
-  });
-  const bays = [];
-  for (let u = L+30; u > -70; u -= 18){
-    if (!bayClear(u, TIERS[0].w)) continue;
-    bays.push(u);
-    TIERS.forEach((t,ti) => {
-      const p = loopWorld(u, t.w);
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(18.6, t.y, 6.2), ti%2?M_STAND2:M_STAND);
-      deck.position.set(p.x, t.y/2, p.z); deck.rotation.y = yawOf(p.t); scene.add(deck);
-    });
-    const rp = loopWorld(u, WMAX+21);                  // roof over the top tier
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.5, 15), M_ROOF);
-    roof.position.set(rp.x, 15.4, rp.z); roof.rotation.y = yawOf(rp.t); scene.add(roof);
-    const cp = loopWorld(u, WMAX+27);
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.6, 15.2, 0.6), M_STAND2);
-    col.position.set(cp.x, 7.6, cp.z); scene.add(col);
-  }
-  /* nobody sits where no bay was built — otherwise they hang in the air
-     over the gap the chute leaves at the head of the stretch */
-  const overABay = u => bays.some(b => Math.abs(u - b) <= 9.0);
-  for (let u = L+26; u > -66; u -= 1.4){
-    if (!overABay(u)) continue;
-    TIERS.forEach(t => { for (let r=0;r<t.rows;r++){
-      if (Math.random() > 0.74) continue;
-      const p = loopWorld(u + (Math.random()-0.5), t.w - 2.6 + r*1.5);
-      if (onChute(p.x,p.z)) continue;
-      put(p, t.y, 'tier');
-    }});
-  }
-  for (let u = L+10; u > -40; u -= 1.1)
-    for (let r=0;r<2;r++){
-      if (Math.random() > 0.62) continue;
-      const p = loopWorld(u + (Math.random()-0.5), WMAX + 2.6 + r*1.1);
-      if (onChute(p.x,p.z)) continue;
-      put(p, 0, 'rail');
-    }
-  for (let k=0;k<44;k++){
-    const u = FINISH_U + 40 - Math.random()*440, size = 4 + (Math.random()*16|0);
-    for (let i=0;i<size;i++)
-      put(loopWorld(u + (Math.random()-0.5)*11, INFIELD_FENCE - 2 - Math.random()*30), 0, 'infield');
-  }
-
-  /* (RTR37) the midway across the backstretch: a line of them along the
-     rail, more at the booths, and knots of them among the rides (kept off
-     the rides themselves). 'infield' people there face away from the track,
-     which is toward the booths. */
-  const onBack = (x, d) => loopWorld(U_BACK + (L - x), WMAX + 1.6 + d);
-  const RIDES = [[252,42],[110,50],[38,56],[70,74],[205,64],[160,72]];
-  const MID = LITE ? 0.5 : 1;                       // fewer on a phone
-  for (let x = 30; x < 372; x += 0.9/MID){
-    if (Math.random() < 0.55) put(onBack(x + (Math.random()-0.5)*0.6, 2.4 + Math.random()*2.6), 0, 'rail');
-    if (Math.random() < 0.45) put(onBack(x + (Math.random()-0.5)*0.8, 9 + Math.random()*9), 0, 'infield');
-  }
-  for (let k = 0; k < 44*MID; k++){
-    const x = 36 + Math.random()*328, d = 30 + Math.random()*26, n = 3 + (Math.random()*7|0);
-    if (RIDES.some(([rx, rd]) => Math.hypot(x - rx, d - rd) < 14)) continue;
-    for (let i = 0; i < n; i++) put(onBack(x + (Math.random()-0.5)*6, d + (Math.random()-0.5)*4), 0, 'infield');
-  }
-
+/* the tote board and the sheds behind it; the stand and everyone in it are CROWD and STAND, further down */
+(function infieldBuildings(){
   const tp = loopWorld(FINISH_U-230, -58);
   const tote = new THREE.Mesh(new THREE.BoxGeometry(30,12,1.6), M_STAND);
   tote.position.set(tp.x, 7.5, tp.z); tote.rotation.y = yawOf(tp.t); scene.add(tote);
@@ -5301,173 +5182,6 @@ function ribbon(samples){
     b.position.set(p.x, ht/2, p.z); b.rotation.y = yawOf(p.t); scene.add(b);
   }
 
-  /* ── the people ───────────────────────────────────────────────────────
-     Three thousand of them, and seven draw calls between the lot. Every
-     piece of a spectator — legs, torso, arms, head, hair, hat — is one
-     instanced mesh for the whole crowd, and his clothes ride on the
-     instance rather than on the material. three.js will colour an instance
-     by itself as long as the material is told to expect vertex colours AND
-     the geometry carries a white colour attribute for it to multiply;
-     without that attribute every instance comes out black, which is worth
-     knowing before you spend an afternoon on it.
-
-     Nobody out there is detailed, and nobody needs to be. At the distance
-     you ride past them what reads is the silhouette: shoulders wider than
-     the waist, a small head set on a neck, arms that hang or fold or go up,
-     and — this is most of it — a stand full of people sitting down with
-     their knees out in front of them. */
-  const M_PEOPLE = new THREE.MeshStandardMaterial(
-    {color:0xffffff, roughness:0.93, metalness:0, vertexColors:true});
-  const white = g => {
-    g.setAttribute('color',
-      new THREE.Float32BufferAttribute(new Array(g.attributes.position.count*3).fill(1), 3));
-    return g;
-  };
-  /* Sides to a limb. A phone gets one fewer everywhere; at this distance
-     the difference is a pixel. */
-  const SD = LITE ? 3 : 4, HD = LITE ? 4 : 5, TD = LITE ? 5 : 6;
-  /* one ring of a limb: an ellipse wx by wz, at height y, centred (cx,cz) */
-  const ring = (n, y, wx, wz, cx, cz) => {
-    const out = [];
-    for (let i=0;i<n;i++){
-      const a = (i + 0.5)/n*Math.PI*2;
-      out.push([(cx||0) + Math.sin(a)*wx, y, (cz||0) + Math.cos(a)*wz]);
-    }
-    return out;
-  };
-  /* a piece, from its sections: [y, half-width, half-depth, x, z] */
-  const piece = (n, secs) => skinGeo(secs.map(s => ring(n, s[0], s[1], s[2], s[3], s[4])));
-  const twice = (g, dx) => {                   // the same limb on both sides
-    const L = new THREE.Matrix4().makeTranslation(-dx,0,0);
-    const R = new THREE.Matrix4().makeTranslation( dx,0,0);
-    const both = mergeGeometries([{geo:g, m:L}, {geo:g, m:R}]);
-    g.dispose();
-    return both;
-  };
-
-  /* Hips at the origin of the legs and the torso both, so a man who is
-     sitting down is the same torso set lower with a different pair of legs
-     under it. Standing he is about 1.70 from the floor to the crown. */
-  const HIP_STAND = 0.92, HIP_SEAT = 0.46, TORSO = 0.50;
-  const G_LEGS_STAND = white(twice(piece(SD, [
-    [ 0.00, 0.086, 0.090, 0, 0.000],
-    [-0.46, 0.066, 0.072, 0, 0.006],
-    [-0.92, 0.050, 0.080, 0, 0.026]]), 0.082));         // the foot, longer than it is wide
-  /* Sitting: the thigh out in front, the shin dropping to the boards, the
-     foot on them — which is what puts a bench under him without one being
-     there to model. */
-  const G_LEGS_SEAT = white(twice(piece(SD, [
-    [ 0.00, 0.092, 0.094, 0, 0.000],
-    [-0.09, 0.070, 0.076, 0, 0.340],                    // the knee, out in front of him
-    [-0.44, 0.052, 0.060, 0, 0.396],
-    [-0.46, 0.048, 0.086, 0, 0.440]]), 0.084));         // the foot, flat on the deck
-  /* Waist in, shoulders out — the one proportion that makes a shape read as
-     a person rather than a post. */
-  const G_TORSO = white(piece(TD, [
-    [0.00, 0.150, 0.098],
-    [0.14, 0.144, 0.094],
-    [0.34, 0.184, 0.112],
-    [0.50, 0.188, 0.104]]));
-  /* The head sits on its neck, longer front to back than it is wide, with
-     the jaw drawn in under the cheekbone and the crown coming down. No
-     face: at thirty metres a face is two pixels and a waste of both. */
-  const G_HEAD = white(piece(HD, [
-    [0.000, 0.043, 0.045, 0, -0.004],
-    [0.078, 0.050, 0.056, 0,  0.004],
-    [0.132, 0.066, 0.078, 0,  0.010],
-    [0.200, 0.074, 0.086, 0,  0.000],
-    [0.262, 0.050, 0.058, 0, -0.006]]));
-  /* A cap of hair over the back and top of the skull, sitting a shade proud
-     of it and stopping short of the forehead. */
-  const G_HAIR = white(piece(HD, [
-    [0.142, 0.068, 0.082, 0, -0.008],
-    [0.203, 0.077, 0.089, 0, -0.010],
-    [0.256, 0.055, 0.062, 0, -0.014]]));
-  /* A cap: a shallow crown with a brim pushed out in front of it. */
-  const G_HAT = white(piece(HD, [
-    [0.196, 0.084, 0.108, 0, 0.038],                    // the brim, out in front
-    [0.214, 0.074, 0.078, 0, 0.006],
-    [0.254, 0.066, 0.070, 0, 0.000],
-    [0.280, 0.034, 0.036, 0, -0.004]]));
-  /* Two arms, hung at the shoulder and rigid: one with the long easy bend
-     of an arm at rest, one folded up at the elbow. A pose is then nothing
-     more than the angle each of them hangs at, which is what makes a dozen
-     poses cost one draw call. */
-  const G_ARM_LOW = white(piece(SD, [
-    [ 0.000, 0.056, 0.058, 0, 0.000],
-    [-0.235, 0.042, 0.044, 0, 0.020],                   // the elbow
-    [-0.498, 0.038, 0.040, 0, 0.062]]));                // the fist
-  /* the elbow already folded, the forearm forward into his lap: at rest it
-     needs no turning at all, and a pose is a nudge off that */
-  const G_ARM_UP = white(piece(SD, [
-    [ 0.000, 0.056, 0.058, 0, 0.000],
-    [-0.205, 0.042, 0.044, 0, 0.010],                   // the elbow, at his side
-    [-0.272, 0.038, 0.040, 0, 0.212]]));                // the fist, in his lap
-
-  /* the crowd's own instanced meshes, filled once below */
-  const mk = (geo, n) => {
-    const im = new THREE.InstancedMesh(geo, M_PEOPLE, n);
-    im.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-    scene.add(im);
-    return im;
-  };
-  const seatN = people.filter(f => f.seated).length, standN = people.length - seatN;
-  const lowN  = people.filter(f => !POSES[f.pose].up).length,
-        upN   = people.length - lowN;
-  const hairN = people.filter(f => f.hair >= 0).length,
-        hatN  = people.filter(f => f.hat  >= 0).length;
-  const imLegSeat = mk(G_LEGS_SEAT, seatN), imLegStand = mk(G_LEGS_STAND, standN),
-        imTorso = mk(G_TORSO, people.length), imHead = mk(G_HEAD, people.length),
-        imArmLow = mk(G_ARM_LOW, lowN*2), imArmUp = mk(G_ARM_UP, upN*2),
-        imHair = hairN ? mk(G_HAIR, hairN) : null, imHat = hatN ? mk(G_HAT, hatN) : null;
-
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0,0,0,'YXZ'),
-        v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-  const P = new THREE.Matrix4(), U = new THREE.Matrix4(), T = new THREE.Matrix4(),
-        A = new THREE.Matrix4();
-  const at = (im, i, mat, c) => { im.setMatrixAt(i, mat); im.setColorAt(i, col.setHex(c)); };
-  let iSeat=0, iStand=0, iLow=0, iUp=0, iHair=0, iHat=0;
-
-  people.forEach((f, k) => {
-    /* where he is and which way he is looking, at his own size */
-    e.set(0, f.yaw, 0); q.setFromEuler(e);
-    P.compose(v.set(f.p.x, f.y, f.p.z), q, sc.set(f.h, f.h, f.h));
-    const hip = f.seated ? HIP_SEAT : HIP_STAND;
-
-    /* the legs, from the hip down */
-    m.multiplyMatrices(P, T.makeTranslation(0, hip, 0));
-    if (f.seated) at(imLegSeat, iSeat++, m, TROUSERS[f.ti]);
-    else          at(imLegStand, iStand++, m, TROUSERS[f.ti]);
-
-    /* everything above the hip leans on it together */
-    U.multiplyMatrices(T.makeTranslation(0, hip, 0), A.makeRotationX(f.lean));
-    U.premultiply(P);
-
-    m.multiplyMatrices(U, T.makeScale(f.wide, 1, f.wide));
-    at(imTorso, k, m, CLOTHES[f.ci]);
-
-    m.multiplyMatrices(U, T.makeTranslation(0, TORSO - 0.01, 0));
-    m.multiply(T.makeScale(f.hs, f.hs, f.hs));
-    at(imHead, k, m, SKIN[f.si]);
-    if (f.hair >= 0) at(imHair, iHair++, m, HAIR[f.hair]);
-    if (f.hat  >= 0) at(imHat,  iHat++,  m, CLOTHES[f.hat]);
-
-    /* and the arms, one instance each, hung at the shoulders */
-    const pose = POSES[f.pose], im = pose.up ? imArmUp : imArmLow;
-    const sleeve = f.bare ? SKIN[f.si] : CLOTHES[f.ci];
-    for (let s=0;s<2;s++){
-      const side = s ? 1 : -1, ang = s ? pose.r : pose.l;
-      m.multiplyMatrices(U, T.makeTranslation(side*0.166*f.wide, TORSO - 0.062, 0));
-      e.set(ang[0], ang[1], ang[2], 'YXZ');
-      m.multiply(A.makeRotationFromEuler(e));
-      at(im, pose.up ? iUp++ : iLow++, m, sleeve);
-    }
-  });
-  for (const im of [imLegSeat, imLegStand, imTorso, imHead, imArmLow, imArmUp, imHair, imHat]){
-    if (!im) continue;
-    im.instanceMatrix.needsUpdate = true;
-    if (im.instanceColor) im.instanceColor.needsUpdate = true;
-  }
 })();
 
 /* ══ infield ════════════════════════════════════════════════════════════
@@ -6023,9 +5737,9 @@ function discard(obj){
    replay too). None of it casts a shadow: it is far outside the sun's box. */
 const PARK_Z0 = -2*R - (WMAX + 1.6);          // the backstretch's outer rail
 const SCENERY_ANIM = [];
-scene.onBeforeRender = () => {
+scene.onBeforeRender = (_r, _s, cam) => {
   const t = performance.now()/1000;
-  for (const f of SCENERY_ANIM) f(t);
+  for (const f of SCENERY_ANIM) f(t, cam);
 };
 (function park(){
   const Z = d => PARK_Z0 - d;
@@ -11069,6 +10783,7 @@ function replayFrame(dt){
   sun.target.position.set(RP.look.x, 0, RP.look.z); sun.target.updateMatrixWorld();
   sun.position.set(RP.look.x + SUN_OFF.x, SUN_OFF.y, RP.look.z + SUN_OFF.z);
 
+  CROWD.watch(RP.look.x, RP.look.z, leadD, 1);          // (RTR51)
   /* the poles as the leader passes them, and the crowd rising to the wire */
   while (RP.pole < POLES.length && leadD <= POLES[RP.pole][0]){
     rpCallEl.textContent = POLES[RP.pole][1]; RP.callT = 1.8; RP.pole++;
@@ -11400,6 +11115,7 @@ function patrolFrame(dt){
   sun.target.position.set(RP.look.x, 0, RP.look.z); sun.target.updateMatrixWorld();
   sun.position.set(RP.look.x + SUN_OFF.x, SUN_OFF.y, RP.look.z + SUN_OFF.z);
 
+  CROWD.watch(RP.look.x, RP.look.z, pos.length ? TOT - Math.max(...pos.map(p => p.s)) : 1e9, 1);          // (RTR51)
   /* the moment of the nudge */
   if (!RP.called && x >= F.at){
     RP.called = true; RP.callT = 1.6/Math.max(0.5, RP.speed);
@@ -11616,6 +11332,7 @@ function pfStage(on, J){
     const c = loopWorld(FINISH_U, 4);
     sun.target.position.set(c.x, 0, c.z); sun.target.updateMatrixWorld();
     sun.position.set(c.x + SUN_OFF.x, SUN_OFF.y, c.z + SUN_OFF.z);
+    CROWD.watch(c.x, c.z, 0, 1);          // (RTR51)
     J.mir.visible = true;
     J.horses.forEach(h => { h.visible = true; });
   } else {
@@ -11831,7 +11548,7 @@ const TOTE_ODDS = [[0.1,'1-10'],[0.2,'1-5'],[0.4,'2-5'],[0.5,'1-2'],[0.6,'3-5'],
 const toteOdds = o => o >= 5 ? String(Math.min(99, Math.floor(o + 1e-9)))
   : TOTE_ODDS.reduce((b, [v, t]) => o + 1e-9 >= v ? t : b, '1-10');
 const TV = (() => {
-  const tp = loopWorld(FINISH_U - 230, -58);            // the tote board's own spot (see crowd())
+  const tp = loopWorld(FINISH_U - 230, -58);            // the tote board's own spot (see infieldBuildings())
   const root = new THREE.Object3D();
   root.position.set(tp.x, 8.4, tp.z); root.rotation.y = yawOf(tp.t);
   scene.add(root);
@@ -13934,6 +13651,182 @@ try { setSky(DAY, RACE_NO); } catch(e){}      // (RTR47.11) so a film opened fro
 loadForm();
 resumeDay();
 compactScenery(new Set([myHorse, myShadow, marker]));
+/* ══ (RTR51) the crowd ════════════════════════════════════════════════════
+   Everyone is one small jointed figure, posed by the graphics card: hips,
+   knees, back, neck, shoulders and elbows, his own build, clothes, hair and
+   hat, and something in his hands. They are kept in blocks along the track,
+   drawn fully only where you are near, and not at all where you aren't
+   looking. As the field comes to them heads turn, some get up, some clap. */
+const CROWD = (() => {
+const lin = h => new THREE.Color(h).convertSRGBToLinear(), pack = h => { const c = lin(h); return Math.round(Math.sqrt(c.r)*255)*65536+Math.round(Math.sqrt(c.g)*255)*256+Math.round(Math.sqrt(c.b)*255); };
+/* ── the figure ── bones: 0 trunk, 1 head, 2 3 upper arms, 4 5 forearms, 6 7 thighs, 8 9 shins.
+   colours: 0 skin, 1 top, 2 legs, 3 hair, 4 hat, 5 dark, 6 paper, 7 shirt, 8 sleeve or skin.
+   things some have: 1 short hair, 2 long hair, 3 cap, 4 sun hat, 5 trilby, 6 jacket front, 7 program, 8 phone, 9 dress, 10 cup, 11 glasses, 13 a bag */
+/* far off: a silhouette in open tubes, a hundred-odd triangles */
+function far(least){ const pos = [], nor = [], bA = [], ix = [], tube = (secs, n, bone, col, opt, top) => { const b = pos.length/3; secs.forEach((q, k) => { const u = secs[Math.max(0, k-1)], v = secs[Math.min(secs.length-1, k+1)], sl = (u[1]-v[1])/((v[0]-u[0])||1); for (let i=0;i<n;i++){ const a = (i+0.5)/n*Math.PI*2, x = Math.sin(a), z = Math.cos(a), l = Math.hypot(1, sl); pos.push(x*q[1], q[0], (q[3]||0)+z*q[2]); nor.push(x/l, sl/l, z/l); bA.push(bone, col, opt||0); } }); const up = secs[1][0] > secs[0][0]; for (let k=0;k<secs.length-1;k++) for (let i=0;i<n;i++){ const p = b+k*n+i, q = b+k*n+(i+1)%n, r = p+n, w = q+n; if (up) ix.push(p, q, r, q, w, r); else ix.push(p, r, q, q, r, w); } if (top) for (let i=1;i<n-1;i++){ const o = b+(secs.length-1)*n; ix.push(o, o+i, o+i+1); } };
+  if (least === 2){      // farther still, too small to have arms
+    tube([[-0.09,0.175,0.115],[0.47,0.200,0.105]], 3, 0, 1); tube([[0.0,0.066,0.072,0.010],[0.17,0.074,0.086,0.004]], 3, 1, 0); tube([[0.14,0.084,0.094,-0.010],[0.25,0.050,0.060,-0.007]], 3, 1, 3, 0, 1);
+    for (const q of [0,1]){ tube([[0.00,0.080,0.090],[-0.44,0.058,0.064]], 3, 6+q, 2); tube([[0.01,0.058,0.064],[-0.47,0.046,0.058]], 3, 8+q, 2); } }
+  else if (least){      // the far end of the stand, a few pixels tall
+    tube([[-0.09,0.165,0.115],[0.46,0.170,0.100]], 4, 0, 1); tube([[-0.02,0.060,0.066,0.012],[0.17,0.072,0.084,0.004]], 3, 1, 0); tube([[0.13,0.080,0.090,-0.012],[0.24,0.056,0.066,-0.007]], 3, 1, 3, 0, 1); tube([[0.150,0.170,0.182],[0.250,0.066,0.078]], 4, 1, 4, 4); tube([[0.02,0.160,0.118],[-0.52,0.224,0.190]], 4, 0, 1, 9);
+    for (const q of [0,1]){ tube([[0.02,0.056,0.058],[-0.27,0.042,0.044]], 3, 2+q, 1); tube([[0.01,0.042,0.044],[-0.33,0.028,0.034]], 3, 4+q, 8); tube([[0.00,0.078,0.088],[-0.44,0.056,0.062]], 3, 6+q, 2); tube([[0.01,0.056,0.062],[-0.47,0.044,0.056]], 3, 8+q, 2); } }
+  else {
+  tube([[-0.09,0.170,0.120],[0.12,0.150,0.106],[0.42,0.186,0.108],[0.53,0.060,0.056]], 4, 0, 1); tube([[-0.02,0.048,0.050,0.015],[0.09,0.074,0.088,0.012],[0.17,0.068,0.076,0.004]], 4, 1, 0); tube([[0.11,0.080,0.076,-0.020],[0.19,0.078,0.092,-0.007],[0.245,0.040,0.048,-0.007]], 4, 1, 3, 0, 1); tube([[0.150,0.170,0.182],[0.170,0.090,0.102],[0.250,0.066,0.078]], 4, 1, 4, 4, 1); tube([[0.150,0.092,0.128,0.018],[0.255,0.056,0.066,-0.004]], 4, 1, 4, 3, 1); tube([[0.02,0.160,0.118],[-0.52,0.224,0.190]], 4, 0, 1, 9);
+  for (const q of [0,1]){ tube([[0.02,0.056,0.058],[-0.27,0.042,0.044]], 3, 2+q, 1); tube([[0.01,0.042,0.044],[-0.225,0.032,0.034]], 3, 4+q, 8); tube([[-0.215,0.030,0.036],[-0.33,0.022,0.030]], 3, 4+q, 0); tube([[0.00,0.078,0.088],[-0.44,0.056,0.062]], 3, 6+q, 2); tube([[0.01,0.056,0.062],[-0.47,0.044,0.056]], 3, 8+q, 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('bA', new THREE.Float32BufferAttribute(bA, 3)); g.setIndex(ix); return g; }
+function figure(n, lv){
+  const pos = [], nor = [], bA = [], ix = [];
+  const add = (secs, bone, col, opt, m, sides) => { const N = sides||n, g = skinGeo(secs.map(s => { const r = []; for (let i=0;i<N;i++){ const a = (i+0.5)/N*Math.PI*2; r.push([(s[3]||0)+Math.sin(a)*s[1], s[0], (s[4]||0)+Math.cos(a)*s[2]]); } return r; })); if (m) g.applyMatrix4(m); const b = pos.length/3, P = g.attributes.position, Q = g.attributes.normal; for (let i=0;i<P.count;i++){ pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(Q.getX(i), Q.getY(i), Q.getZ(i)); bA.push(bone, col, opt||0); } for (const i of g.index.array) ix.push(b+i); g.dispose(); };
+  const few = (a, k) => lv < k ? a : a.filter((_, i) => i === 0 || i === a.length-1 || i%2 === 0);          // fewer sections far off
+  const M = (x, y, z, rx, ry, rz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx||0, ry||0, rz||0)), new THREE.Vector3(1, 1, 1));
+  const slab = (w, h, d, bone, col, opt, m) => add([[-h/2, w*0.7071, d*0.7071], [h/2, w*0.7071, d*0.7071]], bone, col, opt, m, 4);
+  add(few([[-0.045,0.176,0.124,0,-0.002],[-0.020,0.170,0.119,0,-0.002],[0.06,0.153,0.108,0,-0.002],[0.16,0.143,0.100],[0.30,0.170,0.112,0,0.004],[0.40,0.186,0.108],[0.455,0.166,0.092],[0.495,0.092,0.070],[0.52,0.056,0.054]], 1), 0, 1);
+  add([[-0.110,0.128,0.096],[-0.060,0.166,0.116],[0.000,0.158,0.112]], 0, 2);
+  if (lv < 2) add([[0.49,0.051,0.052],[0.585,0.048,0.050,0,0.008]], 0, 0);
+  add(few([[-0.004,0.036,0.040,0,0.018],[0.028,0.050,0.060,0,0.020],[0.075,0.065,0.077,0,0.014],[0.130,0.073,0.089,0,0.004],[0.180,0.069,0.085,0,-0.002],[0.218,0.045,0.055,0,-0.006],[0.230,0.012,0.014,0,-0.006]], 1), 1, 0);
+  if (lv === 0){ add([[0.068,0.013,0.014,0,0.091],[0.082,0.012,0.014,0,0.094],[0.118,0.007,0.008,0,0.090]], 1, 0, 0, null, 5); for (const s of [-1,1]){ slab(0.021, 0.0085, 0.008, 1, 5, 0, M(s*0.028, 0.114, 0.0835, 0, s*0.28)); slab(0.026, 0.0045, 0.007, 1, 3, 0, M(s*0.029, 0.1305, 0.0855, 0, s*0.28, s*-0.08)); add([[0.075,0.008,0.014],[0.115,0.011,0.018]], 1, 0, 0, M(s*0.072, 0.004, 0.0), 5); } slab(0.036, 0.0075, 0.006, 1, 9, 0, M(0, 0.040, 0.0800)); }
+  add(few([[0.092,0.070,0.052,0,-0.036],[0.130,0.079,0.082,0,-0.016],[0.188,0.078,0.091,0,-0.007],[0.230,0.052,0.062,0,-0.007],[0.246,0.012,0.014,0,-0.007]], 1), 1, 3, 1);
+  add(few([[-0.085,0.070,0.030,0,-0.056],[0.010,0.086,0.050,0,-0.046],[0.095,0.085,0.074,0,-0.028],[0.165,0.083,0.094,0,-0.009],[0.226,0.058,0.068,0,-0.007],[0.249,0.012,0.014,0,-0.007]], 1), 1, 3, 2);
+  add(few([[0.148,0.081,0.096,0,-0.004],[0.200,0.080,0.093,0,-0.005],[0.243,0.052,0.060,0,-0.006],[0.256,0.010,0.012,0,-0.006]], 1), 1, 4, 3); add([[0.146,0.062,0.062,0,0.088],[0.155,0.064,0.066,0,0.084]], 1, 4, 3);
+  add([[0.150,0.165,0.178],[0.158,0.172,0.184],[0.168,0.100,0.112]], 1, 4, 4); add(few([[0.158,0.088,0.100],[0.226,0.080,0.092],[0.250,0.052,0.062],[0.254,0.010,0.010]], 1), 1, 4, 4); if (lv < 2) add([[0.166,0.091,0.103],[0.190,0.088,0.100]], 1, 5, 4);
+  add([[0.150,0.122,0.140],[0.160,0.124,0.142],[0.164,0.084,0.098]], 1, 4, 5); add(few([[0.158,0.084,0.098],[0.236,0.068,0.086],[0.262,0.050,0.064],[0.262,0.012,0.012]], 1), 1, 4, 5); if (lv < 2) add([[0.164,0.087,0.101],[0.186,0.083,0.098]], 1, 5, 5);
+  if (lv < 2){ add([[0.20,0.004,0.004,0,0.104],[0.34,0.026,0.006,0,0.1115],[0.44,0.043,0.008,0,0.096],[0.505,0.046,0.030,0,0.040]], 0, 7, 6, null, 6); add([[0.18,0.006,0.004,0,0.110],[0.40,0.011,0.005,0,0.114],[0.462,0.009,0.005,0,0.094]], 0, 4, 6, null, 4); }
+  for (const s of [0,1]){ const X = s ? 1 : -1;
+    add(few([[0.030,0.040,0.044],[0.004,0.056,0.058],[-0.120,0.046,0.050],[-0.270,0.040,0.042]], 3).filter((_, i) => lv < 2 || i !== 0), 2+s, 1); add(few([[0.014,0.041,0.043],[-0.120,0.037,0.040],[-0.232,0.029,0.031]], 1), 4+s, 8); add(few([[-0.222,0.026,0.031],[-0.282,0.024,0.041],[-0.335,0.016,0.027]], 1), 4+s, 0);
+    add(few([[0.004,0.074,0.086],[-0.060,0.080,0.090],[-0.240,0.070,0.077],[-0.440,0.054,0.060]], 1), 6+s, 2); add(few([[0.016,0.055,0.060],[-0.200,0.049,0.056,0,-0.006],[-0.420,0.037,0.042]], 1), 8+s, 2); add([[-0.405,0.040,0.046],[-0.450,0.046,0.092,0,0.036],[-0.480,0.046,0.102,0,0.042]], 8+s, 5); }
+  add(few([[0.020,0.160,0.116],[-0.140,0.192,0.150],[-0.340,0.205,0.170],[-0.520,0.226,0.192]], 1), 0, 1, 9);
+  slab(0.155, 0.215, 0.006, 5, 6, 7, M(-0.045, -0.330, 0.045, 1.25, 0, 0)); if (lv === 0) slab(0.120, 0.060, 0.008, 5, 4, 7, M(-0.045, -0.300, 0.048, 1.25, 0, 0));
+  if (lv < 1){ slab(0.070, 0.140, 0.010, 5, 5, 8, M(-0.012, -0.350, 0.030, 0.35, 0, 0)); add([[-0.030,0.030,0.030],[0.075,0.038,0.038]], 5, 6, 10, M(-0.01, -0.310, 0.052, 1.35, 0, 0)); for (const s of [-1,1]) add([[0,0.020,0.020],[0.085,0.028,0.028]], 1, 5, 11, M(s*0.032, 0.112, 0.085, Math.PI/2, 0, 0)); slab(0.075, 0.018, 0.045, 1, 5, 11, M(0, 0.112, 0.110)); slab(0.20, 0.16, 0.075, 0, 5, 13, M(0.215, -0.06, 0.02)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('bA', new THREE.Float32BufferAttribute(bA, 3)); g.setIndex(ix); return g;
+}
+const FIG = [figure(6, 0), figure(4, 1), far(0), far(1), far(2)];
+/* ── the pose, on the graphics card ── */
+const U = { uT:{ value:0 }, uF:{ value:new THREE.Vector4(0, 0, 0, 0) } };      // the time; where the leaders are (x, z), how close the finish (0-1), and whether to react at all
+const GLSL = `
+attribute vec3 bA; attribute vec4 iL; attribute vec4 iR; attribute vec4 iB; attribute vec4 iC; attribute vec4 iD;
+uniform float uT; uniform vec4 uF; varying float vShade;
+vec3 X(vec3 p, float a){ float c = cos(a), s = sin(a); return vec3(p.x, c*p.y - s*p.z, s*p.y + c*p.z); }
+vec3 Y(vec3 p, float a){ float c = cos(a), s = sin(a); return vec3(c*p.x + s*p.z, p.y, c*p.z - s*p.x); }
+vec3 Z(vec3 p, float a){ float c = cos(a), s = sin(a); return vec3(c*p.x - s*p.y, s*p.x + c*p.y, p.z); }
+vec3 hue(float f){ vec3 c = vec3(floor(f/65536.), floor(mod(f, 65536.)/256.), mod(f, 256.))/255.; return c*c; }
+/* an arm reaches for a place: the hand goes there, the elbow falls where an elbow would. The place is measured from the hips, x outward */
+void arm(float side, vec4 h, float lean, bool fore, inout vec3 P, inout vec3 N){
+  vec3 S = vec3(side*.160, .418, -.004), H = vec3(side*h.x, h.y, h.z); H = mix(X(H, -lean), H, smoothstep(.12, .30, h.y));
+  vec3 d = H - S; float D = clamp(length(d), .10, .552); d = normalize(d); float al = (.0729 - .0812 + D*D)/(2.*D), hh = sqrt(max(.0004, .0729 - al*al));
+  vec3 q = vec3(side*h.w, -1., -.45); q = normalize(q - d*dot(q, d)); vec3 E = S + d*al + q*hh, W = S + d*D, o = fore ? E : S, y = normalize(fore ? E - W : S - E), x = normalize(cross(d, q));
+  if (x.x < 0.) x = -x; x = normalize(x - y*dot(x, y)); vec3 z = cross(x, y);
+  if (fore && position.y < -.20){ float pr = (1. - smoothstep(.10, .22, h.y))*smoothstep(.10, .20, h.z)*1.3*side; P = Y(P, pr); N = Y(N, pr); }      // palms down on a lap
+  P = o + x*P.x + y*P.y + z*P.z; N = x*N.x + y*N.y + z*N.z;
+}
+void person(out vec3 P, out vec3 N, out vec3 C){
+  float bone = bA.x, opt = bA.z, r = iB.w, style = iD.y; P = position; N = normal; C = vec3(1.);
+  if (opt > .5 && mod(floor(style/exp2(opt - 1.)), 2.) < .5){ P = vec3(0., -9., 0.); return; }
+  vec2 to = uF.xy - vec2(instanceMatrix[3].x, instanceMatrix[3].z); float d = length(to), near = smoothstep(120., 24., d)*uF.w, ex = near*(.42 + .58*uF.z);
+  float r2 = fract(r*17.31), r3 = fract(r*5.37), up = .34 + r2*1.15, stand = smoothstep(up, up + .16, ex), seat = iB.x*(1. - stand), kind = fract(r*7.13), w = uT*(5.6 + 2.6*r3) + r*40.;
+  bool dress = mod(floor(style/256.), 2.) > .5, busy = mod(floor(style/64.), 2.) + mod(floor(style/128.), 2.) + mod(floor(style/512.), 2.) + mod(floor(style/1024.), 2.) > .5;
+  float shout = busy ? 0. : smoothstep(.30 + r3*.30, .55 + r3*.30, ex), idle = sin(uT*(.35 + .4*r) + r*50.), slow = sin(uT*.23 + r*90.);
+  float hip = mix(.92, .475, seat), lean = iB.y*(1. - stand*.8) + .05*shout + .012*idle, side = mod(bone, 2.) > .5 ? 1. : -1., mine = side*(r2 > .5 ? 1. : -1.);
+  if (bone > 5.5){ if (dress && bone < 7.5){ P.x *= .70; P.z *= .78; }
+    float open = seat*(.01 + .15*r3), th = -seat*1.46 + (1. - seat)*mine*.07*r3, kn = seat*(1.46 + .30*(r2 - .6) + mine*.22*(kind - .5)) + (1. - seat)*max(0., -mine)*.14*r3;
+    if (bone > 7.5){ P = X(P, kn) + vec3(0., -.44, 0.); N = X(N, kn); } P = Z(X(P, th), side*.03) + vec3(0.); N = Z(X(N, th), side*.03); P = Y(P, side*open) + vec3(side*.083, hip, 0.); N = Y(N, side*open); }
+  else {
+    if (bone > 1.5){ vec4 a = side > 0. ? iR : iL, rest = vec4(.205, -.095, .045, .35); a = mix(a, rest, (iB.x*stand)*(1. - smoothstep(.14, .22, a.y)));      // on his feet, hands leave the lap
+      if (kind < .40){ float c = abs(sin(w)); a = mix(a, vec4(.012 + .085*c, .275 + .02*side, .265, .55), shout); }                                        // clapping
+      else if (kind < .54 && mine > 0.){ a = mix(a, vec4(.190, .430 + .075*sin(w), .300, .40), shout); }                                                       // one fist, urging him on
+      else if (kind < .565){ a = mix(a, vec4(.225, .83 + .03*sin(w + side), .10, .5), smoothstep(.80, .84, ex)*(busy ? 0. : 1.)); }                                     // a few with both arms up
+      a.xyz += vec3(0., .004, .004)*idle; arm(side, a, lean, bone > 3.5, P, N); }
+    else if (bone > .5){ float yaw = iB.z + .22*slow, seen = clamp(atan(dot(to, vec2(instanceMatrix[0].x, instanceMatrix[0].z)), dot(to, vec2(instanceMatrix[2].x, instanceMatrix[2].z))), -1.15, 1.15); yaw = mix(yaw, seen, near*step(.08, r3));
+      float nod = -lean*.75 + mix(iR.y > .19 && iR.y < .30 && busy ? .34 : .04, .0, near) + .03*idle; P = Y(X(P*iD.z, nod), yaw) + vec3(0., .545, .006); N = Y(X(N, nod), yaw); }
+    if (opt > 8.5 && opt < 9.5) P.z += seat*.1;
+    P.x *= iD.w; P = X(P, lean) + vec3(0., hip, 0.); N = X(N, lean);
+  }
+  float s = bA.y; C = s < .5 ? hue(iC.z) : s < 1.5 ? hue(iC.x) : s < 2.5 ? hue(iC.y) : s < 3.5 ? hue(iC.w) : s < 4.5 ? hue(iD.x) : s < 5.5 ? vec3(.012, .011, .012) : s < 6.5 ? vec3(.80, .78, .70) : s < 7.5 ? vec3(.72, .74, .78) : s < 8.5 ? (mod(floor(style/2048.), 2.) > .5 ? hue(iC.z) : hue(iC.x)) : vec3(.20, .045, .040);
+  if (dress && bone > 5.5 && bone < 7.5) C = hue(iC.x);
+  if (bone > 5.5) C *= .72;
+}
+`;
+const MAT = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.86, vertexColors:true });
+MAT.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = GLSL + s.vertexShader.replace('void main() {', 'void main() {\nvec3 pP, pN, pC; person(pP, pN, pC);').replace('#include <color_vertex>', 'vColor = pC;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = pN;').replace('#include <begin_vertex>', 'vec3 transformed = pP;');
+};
+/* ── who they are ── */
+const TOPS = [0x1c2636,0x2b3240,0x14171d,0x33425c,0x27548f,0x5f8fc4,0x8f2323,0xc0392b,0x9c2a4a,0x24633b,0x4f8f4a,0x176f70,0xd0a42a,0xa5532a,0x6a3a86,0x565c66,0xf1eee6,0xe6dfcf,0xf1eee6,0xd8c7a4,0xe59aa8,0x9fc3dd,0x7d8a74,0xb98b5a], SMART = [0x1b2434,0x23272e,0x3a4152,0x57534a,0xb7a98c,0x6b5844,0x2f3a33], DRESS = [0xd9486b,0xf0b429,0x2f7fc1,0xe8e2d4,0x3c9a73,0xb23a48,0x8e63b5,0xf2a7b8,0x243a6b], LEGS = [0x20242e,0x2d2b28,0x3a3f48,0x26406b,0x35507d,0x4a4238,0xa99b7f,0xcfc4ac,0x15171b], SKINS = [0xf2cdb0,0xe6b994,0xd4a27c,0xb98058,0x8f5f3e,0x6b432b,0xecc3a2], HAIRS = [0x1c1613,0x2b1d14,0x4a3322,0x6e4c2e,0x15110f,0x9a958c,0xcfcac0,0xc9a262,0x8a4a26], HATS = [0x1d2a44,0xb02a2a,0xf0ece2,0x2f5d3a,0x222222,0xd8c39a], STRAW = [0xe6d5a8,0xd9c08a,0xf3ead2,0xf0b7c4,0xb9d3e6];
+/* where the hands are: out from the middle, up from the hips, forward, and how far the elbow stands off; left, then right, then the lean of the back */
+const POSE = { lap:[[.085,.105,.20,.35],[.085,.105,.20,.35],0], clasp:[[.018,.110,.22,.40],[.018,.128,.215,.40],0], thighs:[[.100,.100,.31,.30],[.100,.100,.31,.30],.10], elbows:[[.022,.165,.43,.55],[.022,.180,.42,.55],.46], fold:[[-.085,.205,.150,.50],[-.075,.240,.165,.50],0], one:[[.085,.105,.19,.35],[.095,.100,.33,.30],.05],
+  hang:[[.205,-.095,.045,.35],[.205,-.095,.045,.35],0], pocket:[[.182,-.020,.060,.42],[.182,-.020,.060,.42],-.03], front:[[.012,.010,.150,.40],[.012,.028,.145,.40],0], hip:[[.205,-.095,.045,.35],[.166,.045,.030,1.1],0], pocket1:[[.182,-.020,.060,.42],[.205,-.095,.05,.35],-.02],
+  read:[[.085,.205,.270,.35],[.085,.205,.270,.35],.04], phone:[[.085,.105,.20,.35],[.055,.255,.245,.35],.05], phoneUp:[[.205,-.095,.045,.35],[.055,.255,.245,.35],.02], cup:[[.085,.105,.20,.35],[.130,.150,.250,.30],0], cupUp:[[.182,-.020,.060,.42],[.120,.185,.235,.30],0], glass:[[.052,.632,.150,.75],[.052,.632,.150,.75],0], shade:[[.205,-.095,.045,.35],[.045,.710,.118,1.1],0] };
+const SIT = ['lap','lap','lap','clasp','clasp','clasp','thighs','thighs','one','one','elbows','elbows','fold','fold','read','read','phone','cup','cup'], STAND = ['hang','hang','hang','hang','pocket','pocket','pocket','pocket1','front','front','fold','fold','cupUp','cupUp','hip','read','phoneUp','glass','shade'];
+function deal(r, p, y, yaw, seated, shade){ const pick = a => a[Math.floor(r()*a.length)], jog = a => [a[0]+(r()-0.5)*0.022, a[1]+(r()-0.5)*0.016, a[2]+(r()-0.5)*0.035, a[3]*(0.7+r()*0.6)], fem = r() < 0.48, child = r() < 0.05, smart = !child && r() < 0.24, dress = fem && !seated && !child && r() < 0.42, pose = child ? (seated ? 'lap' : 'hang') : pick(seated ? SIT : STAND);
+  let st = 0; const on = k => { st += Math.pow(2, k-1); }; const hr = r(); let hat = pick(HATS); if (!fem && hr < 0.24) on(3); else if (fem && hr < (dress ? 0.50 : 0.20)){ on(4); hat = pick(STRAW); } else if (smart && !fem && hr < 0.60){ on(5); hat = pick([0x3a3128,0x55504a,0xcdb98e,0x20242b]); }
+  if (fem){ if (r() < 0.78) on(2); else on(1); } else if (r() < 0.88) on(1); if (smart && !fem){ on(6); if (!(hr < 0.60)) hat = pick([0x8f2323,0x1d2a5a,0x2d5a3a,0xb58a2a]); } if (dress) on(9); if (pose === 'read') on(7); if (pose === 'phone' || pose === 'phoneUp') on(8); if (pose === 'cup' || pose === 'cupUp') on(10); if (pose === 'glass') on(11); if (fem && !seated && r() < 0.35) on(13); if (!smart && r() < 0.46) on(12);
+  const skin = pick(SKINS), k = child ? 0.62+r()*0.16 : (fem ? 0.93 : 1.0)*(0.95+r()*0.10), top = dress ? pick(DRESS) : smart ? pick(SMART) : pick(TOPS);
+  return { p, y, yaw, k, L:jog(POSE[pose][0]), R:jog(POSE[pose][1]), B:[seated ? 1 : 0, POSE[pose][2]+(seated ? (r()-0.75)*0.20 : (r()-0.6)*0.06), (r()-0.5)*1.1, r()], C:[pack(top), pack(dress ? skin : pick(LEGS)), pack(skin), pack(pick(HAIRS))], D:[pack(hat), st, (child ? 1.18 : 0.97)+r()*0.07, (fem ? 0.90 : 1.0)*(0.94+r()*0.15)] }; }
+/* ── blocks ── */
+const blocks = [], root = new THREE.Group();
+function block(list){ const n = list.length; if (!n) return; const c = new THREE.Vector3(); list.forEach(f => c.add(new THREE.Vector3(f.p.x, f.y+1, f.p.z))); c.multiplyScalar(1/n); let R = 0; list.forEach(f => { R = Math.max(R, c.distanceTo(new THREE.Vector3(f.p.x, f.y+1, f.p.z))); });
+  const mk = (k, get) => { const a = new Float32Array(n*4); list.forEach((f, i) => a.set(get(f), i*4)); return new THREE.InstancedBufferAttribute(a, 4); }, A = { iL:mk(4, f => f.L), iR:mk(4, f => f.R), iB:mk(4, f => f.B), iC:mk(4, f => f.C), iD:mk(4, f => f.D) }, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const mats = new Float32Array(n*16); list.forEach((f, i) => { m.compose(new THREE.Vector3(f.p.x, f.y, f.p.z), q.setFromEuler(e.set(0, f.yaw, 0)), new THREE.Vector3(f.k, f.k, f.k)); m.toArray(mats, i*16); }); const im = new THREE.InstancedBufferAttribute(mats, 16);
+  const lv = FIG.map(g => { const h = new THREE.BufferGeometry(); for (const k of ['position','normal','bA']) h.setAttribute(k, g.attributes[k]); h.setIndex(g.index); for (const k in A) h.setAttribute(k, A[k]); h.boundingSphere = new THREE.Sphere(c.clone(), R+1.6); const o = new THREE.InstancedMesh(h, MAT, n); o.instanceMatrix = im; o.matrixAutoUpdate = false; o.visible = false; o.frustumCulled = true; o.renderOrder = -1; root.add(o);      /* culling is off by default for instanced meshes */ return o; }); blocks.push({ c, R, lv, n }); }
+/* which figure each block is drawn with, for a camera: coarser on Medium and Low, and never finer than `least` */
+const near = LITE ? [5, 16, 40, 80] : [8, 24, 52, 115];
+function level(cam, least){ const k = (cam.fov ? Math.tan(cam.fov*Math.PI/360)/Math.tan(41*Math.PI/180) : 1)*(Q.mode === 'full' ? 1 : 1.6), p = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld); for (const b of blocks){ const d = Math.max(0, p.distanceTo(b.c)-b.R*0.5)*k, l = Math.max(least||0, d < near[0] ? 0 : d < near[1] ? 1 : d < near[2] ? 2 : d < near[3] ? 3 : 4); b.lv.forEach((o, i) => { o.visible = i === l; }); } }
+/* What they are watching: where, how far it has to go, and how much it moves them (0 not at all, 1 a race) */
+const eye = { x:0, z:0, left:1e9, stir:0 }, watch = (x, z, left, stir) => { eye.x = x; eye.z = z; eye.left = left; eye.stir = stir; };
+function follow(){
+  if (RP.on || PF.on) return;                            // the replay, the films and the strip camera say for themselves
+  if (PV.on){ watch(PV.cam.position.x, PV.cam.position.z, 1e9, 0.2); return; }
+  if (SV.on || !me || (raceState !== 'gate' && raceState !== 'racing' && raceState !== 'after' && raceState !== 'load' && raceState !== 'down')){ eye.stir = 0; return; }
+  let s = raceState === 'down' ? -1e9 : me.s; for (const r of rivals) if (r.s > s) s = r.s;
+  if (s < -1e5){ eye.stir = 0; return; }
+  const p = loopWorld(FINISH_U-(TOTAL-s), 7); watch(p.x, p.z, TOTAL-s, 1);
+}
+/* before every picture, whichever camera it is for */
+function draw(t, cam){
+  follow(); if (!PF.on) U.uT.value = t % 600;            // the strip camera takes them a column at a time: they hold still for it
+  U.uF.value.set(eye.x, eye.z, clamp(1-eye.left/230, 0, 1), eye.stir);
+  level(cam, cam === drone || cam === rail || cam === TV.cam ? 2 : PF.on || Q.mode === 'low' ? 1 : 0);
+}
+return { root, deal, block, watch, draw, blocks, U };
+})();
+/* ── (RTR51) the grandstand they sit in ──
+   The same three tiers and roof, with rows that step up, seats, aisles, rails
+   and a painted front, and everyone placed on them. */
+const STAND = (() => {
+const r = seeded(20261224), root = new THREE.Group(), lin = h => new THREE.Color(h).convertSRGBToLinear(), M = (h, a) => new THREE.MeshStandardMaterial({ color:lin(h), roughness:a||0.9 });
+const CONC = M(0xa7a49b), CONC2 = M(0x8f8c84), SEAT = M(0x4a8a6a, 0.7), SEAT2 = M(0x3f7a5d, 0.7), BOARD = M(0x1d3d57, 0.8), GOLD = M(0xc9a24b, 0.6), RAIL = M(0xe9e6dc, 0.5), ROOF = M(0x4c5a55, 0.6), TRUSS = M(0xd8d5ca, 0.6), WALL = M(0x6d6a63), AISLE = M(0xc4c0b4), GLASS = new THREE.MeshStandardMaterial({ color:lin(0x24343c), roughness:0.18, metalness:0.2 });
+const banner = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#17324a'; g.fillRect(0, 0, 1024, 64); g.fillStyle = '#c9a24b'; g.fillRect(0, 0, 1024, 4); g.fillRect(0, 60, 1024, 4); g.fillStyle = '#efe9da'; g.font = '700 34px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const x of [256, 768]) g.fillText('R I D E   T H E   R A I L', x, 33); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = MAXANISO; return new THREE.MeshStandardMaterial({ map:t, roughness:0.8 }); })();
+const T = [{ w:WMAX+7.5, y:2.2 }, { w:WMAX+13.5, y:5.2 }, { w:WMAX+19.5, y:8.2 }], ROWS = 4, RISE = 0.40, RUN = 1.32, FRONT = -2.35, people = new Map();
+const keep = (f, u) => { const k = Math.round(u/18)*4+(u > 4000 ? 0 : f.y < 1 ? 0 : f.y < 5 ? 1 : f.y < 8 ? 2 : 3); if (!people.has(k)) people.set(k, []); people.get(k).push(f); };
+const clear = (u, w) => [-9,0,9].every(d => { const q = loopWorld(u+d, w); return !onChute(q.x, q.z); }), bays = [];
+for (let u = L+30; u > -70; u -= 18) if (clear(u, T[0].w)) bays.push(u);
+/* a box laid in a bay: along the track, up, and back from it */
+const lay = (u, w, y, dx, dy, dz, m, du) => { const p = loopWorld(u+(du||0), w), o = new THREE.Mesh(new THREE.BoxGeometry(dx, dy, dz), m); o.position.set(p.x, y, p.z); o.rotation.y = yawOf(p.t); root.add(o); return o; };
+for (const u of bays){
+  T.forEach((t, k) => {
+    lay(u, t.w, t.y/2, 18.6, t.y, 6.2, k%2 ? CONC2 : CONC);
+    for (let i=0;i<ROWS;i++){ const w = t.w+FRONT+i*RUN, y = t.y+i*RISE; if (i) lay(u, w+(ROWS-i)*RUN/2-0.30, y-RISE/2, 18.6, RISE, (ROWS-i)*RUN+0.1, i%2 ? CONC : CONC2);
+      for (const s of [-1, 1]){ lay(u, w+0.12, y+0.42, 7.9, 0.045, 0.40, i%2 ? SEAT2 : SEAT, s*4.55); lay(u, w+0.36, y+0.66, 7.9, 0.40, 0.045, i%2 ? SEAT2 : SEAT, s*4.55); }
+      lay(u, w, y+0.012, 1.15, 0.024, 1.1, AISLE); }
+    /* the front of the tier: the painted board, and a rail over it */
+    lay(u, t.w-3.13, t.y-0.32, 18.6, 0.72, 0.06, k === 0 && Math.round(u/18)%2 ? banner : BOARD); lay(u, t.w-3.14, t.y+0.02, 18.6, 0.05, 0.08, GOLD); for (const y of [0.55, 1.02]) lay(u, t.w-3.02, t.y+y, 18.6, 0.05, 0.05, RAIL); for (let i=0;i<8;i++) lay(u, t.w-3.02, t.y+0.5, 0.05, 1.04, 0.05, RAIL, -8.1+i*2.3);
+    if (k){ lay(u, t.w-3.17, t.y-1.55, 18.6, 1.55, 0.05, GLASS); for (let i=0;i<7;i++) lay(u, t.w-3.20, t.y-1.55, 0.10, 1.6, 0.06, TRUSS, -9+i*3); }
+  });
+  lay(u, WMAX+21, 15.4, 18.6, 0.5, 15, ROOF); lay(u, WMAX+13.45, 15.05, 18.6, 0.95, 0.14, BOARD); lay(u, WMAX+13.44, 14.6, 18.6, 0.06, 0.16, GOLD); lay(u, WMAX+22.9, 12.2, 18.6, 6.4, 0.3, WALL); lay(u, WMAX+27, 7.6, 0.6, 15.2, 0.6, CONC2);
+  for (const w of [15.5, 18.5, 21.5]) lay(u, WMAX+w, 15.0, 18.6, 0.16, 0.16, TRUSS); for (let i=0;i<3;i++) lay(u, WMAX+18.3, 14.85, 0.16, 0.26, 9.0, TRUSS, -6+i*6);
+}
+const seatAt = (u, w, y) => { const p = loopWorld(u, w); if (onChute(p.x, p.z)) return; keep(CROWD.deal(r, p, y, Math.atan2(-p.t.rx, -p.t.rz)+(r()-0.5)*0.34, r() < 0.93, 1), u); };
+const FULL = LITE ? 0.46 : 0.74;
+for (const u of bays) for (const t of T) for (let i=0;i<ROWS;i++) for (const s of [-1, 1]) for (let j=0;j<12;j++) if (r() < FULL*(i === 0 ? 1.08 : 1)) seatAt(u+s*(0.88+j*0.645)+(r()-0.5)*0.10, t.w+FRONT+i*RUN+0.10, t.y+i*RISE);
+/* on their feet at the rail, two and three deep, in knots */
+for (let u = L+10; u > -40; u -= 0.62) for (let k=0;k<3;k++){ const busy = 0.62+0.26*Math.sin(u*0.21)+0.16*Math.sin(u*0.067+2); if (r() > busy*(1-k*0.22)*(LITE ? 0.6 : 1)) continue; const p = loopWorld(u+(r()-0.5)*0.4, WMAX+2.3+k*0.95+(r()-0.5)*0.3); if (!onChute(p.x, p.z)) keep(CROWD.deal(r, p, 0, Math.atan2(-p.t.rx, -p.t.rz)+(r()-0.5)*0.7, false, 1), u); }
+/* the infield, in knots, and the midway across the backstretch, as they were */
+const stray = (p, yaw, u) => keep(CROWD.deal(r, p, 0, yaw, false, 1), u);
+for (let k=0;k<44;k++){ const u = FINISH_U+40-r()*440, n = 4+Math.floor(r()*16); for (let i=0;i<n;i++){ const p = loopWorld(u+(r()-0.5)*11, INFIELD_FENCE-2-r()*30); stray(p, Math.atan2(p.t.rx, p.t.rz)+(r() < 0.18 ? r()*6.28 : (r()-0.5)*0.6), 5000+u); } }
+{ const RD = [[252,42],[110,50],[38,56],[70,74],[205,64],[160,72]], Q = LITE ? 0.5 : 1, at = (x, d) => loopWorld(U_BACK+(L-x), WMAX+1.6+d); for (let x=30;x<372;x+=0.9/Q){ if (r() < 0.55){ const p = at(x+(r()-0.5)*0.6, 2.4+r()*2.6); stray(p, Math.atan2(-p.t.rx, -p.t.rz)+(r()-0.5)*0.7, 10000+x); } if (r() < 0.45){ const p = at(x+(r()-0.5)*0.8, 9+r()*9); stray(p, r()*6.28, 10000+x); } }
+  for (let k=0;k<44*Q;k++){ const x = 36+r()*328, d = 30+r()*26, n = 3+Math.floor(r()*7); if (RD.some(([a, b]) => Math.hypot(x-a, d-b) < 14)) continue; for (let i=0;i<n;i++) stray(at(x+(r()-0.5)*6, d+(r()-0.5)*4), r()*6.28, 10000+x); } }
+let total = 0; people.forEach(l => { total += l.length; CROWD.block(l); });
+/* one mesh a material, so the whole stand is a dozen draws */
+compact(root); scene.add(CROWD.root, root); SCENERY_ANIM.push(CROWD.draw); return { root, total };
+})();
 applySurface(); resize(); paintProgram(); paintHome();
 showScreen('home');
 /* asked once, on the first load, and never again whichever way it is
