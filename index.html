@@ -3847,7 +3847,7 @@
 /* which build this is, printed at the foot of the home page — worth having
    when the game is installed from the home screen and there is no address
    bar to tell you */
-const VERSION = 'RTR55';
+const VERSION = 'RTR56';
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 
 /* ══ the device ═════════════════════════════════════════════════════════
@@ -4690,7 +4690,7 @@ const rainFx = (() => {
   o.frustumCulled = false; o.visible = false; o.renderOrder = 5;
   const seen = new Map(), v = new THREE.Vector3();
   o.onBeforeRender = (r, s, cam) => {
-    const now = performance.now()/1000, U = m.uniforms;
+    const now = airTime(), U = m.uniforms;
     U.uOff.value.set((RAIN_FALL.x*now) % RAIN_BOX, (RAIN_FALL.y*now) % RAIN_BOX, (RAIN_FALL.z*now) % RAIN_BOX);
     /* how fast this camera is travelling, from where it was the last time it drew */
     let c = seen.get(cam);
@@ -5925,8 +5925,12 @@ function discard(obj){
    replay too). None of it casts a shadow: it is far outside the sun's box. */
 const PARK_Z0 = -2*R - (WMAX + 1.6);          // the backstretch's outer rail
 const SCENERY_ANIM = [];
+/* (RTR56) The time, in seconds, for everything that stirs by itself: tails and
+   manes, the crowd, the rides, the rain. In a replay or an inquiry film it is
+   the film's own time, so it slows at half speed and stops when the film does. */
+const airTime = () => RP.on ? RP.air : performance.now()/1000;
 scene.onBeforeRender = (_r, _s, cam) => {
-  const t = performance.now()/1000;
+  const t = airTime();
   for (const f of SCENERY_ANIM) f(t, cam);
 };
 (function park(){
@@ -8025,7 +8029,7 @@ function poseRider(u, w, drive, crop, sit, kk, go){
 /* `go` is 0 standing square to 1 at the gallop; left out, he gallops */
 function poseHorse(h, phase, drive, crop, go){
   HORSE.setLevel(h, horseLevel(h));
-  if (LOD_ON && !PF.on) HORSE.T.value = (performance.now()/1000) % 600;
+  if (LOD_ON && !PF.on) HORSE.T.value = airTime() % 600;
   HORSE.gallop(h, phase, drive, crop, go);
 }
 
@@ -11163,7 +11167,7 @@ const newChartId = () => 'c' + Date.now().toString(36) + Math.random().toString(
 /* ── playback ─────────────────────────────────────────────────────────── */
 const POLES = [[2*FURLONG, 'The quarter pole'], [FURLONG, 'The eighth pole'],
                [FURLONG/2, 'The sixteenth pole'], [0, 'The wire']];
-const RP = { on:false, data:null, D:null, W:null, hz:RP_HZ, t:0, end:0, speed:1,
+const RP = { on:false, air:0, data:null, D:null, W:null, hz:RP_HZ, t:0, end:0, speed:1,
              horses:[], phase:[], prevD:[], shot:0, snap:true, pole:0, callT:0,
              cheered:false, hidden:[], surf:null, back:'results', scroll:0,
              cam:new THREE.PerspectiveCamera(20, 1, 0.5, 3000), look:new THREE.Vector3(), fov:20 };
@@ -11233,7 +11237,7 @@ function openReplay(data, back){
   document.body.classList.add('replaying');
   rpEl.hidden = false;
   if (AC && AC.state !== 'running'){ try { AC.resume().catch(()=>{}); } catch(e){} }
-  RP.on = true;
+  RP.air = performance.now()/1000; RP.on = true;
 }
 function closeReplay(){
   if (!RP.on) return;
@@ -11300,6 +11304,12 @@ function frameGroup(cpos, aim, group, aspect){
   return { dir:_fa, fov: 2*Math.atan(needV)*180/Math.PI };
 }
 
+/* (RTR56) the film is over and the lens is within half a pixel of where it is
+   going: put it there, so the last picture stands perfectly still */
+function lensStop(want, at){
+  if (Math.abs(want - RP.fov) > want*0.001 || RP.look.distanceTo(at) > 0.01) return false;
+  RP.fov = want; RP.look.copy(at); return true;
+}
 function replayFrame(dt){
   if (RP.mode === 'patrol') return patrolFrame(dt);   // (RTR47.1)
   /* The first frame after the click can arrive stamped a moment before the
@@ -11308,7 +11318,7 @@ function replayFrame(dt){
      the camera never recovered — a blank picture until Play Again. */
   dt = Math.max(0, dt || 0);
   const N = RP.D[0].length, hz = RP.hz;
-  if (RP.t < RP.end) RP.t = Math.min(RP.end, RP.t + dt*RP.speed);
+  if (RP.t < RP.end){ RP.t = Math.min(RP.end, RP.t + dt*RP.speed); RP.air += dt*RP.speed; }
   RP.t = Math.max(0, RP.t);
   const x = clamp(RP.t*hz, 0, N-1), i0 = Math.floor(x), i1 = Math.min(N-1, i0+1), f = x - i0;
 
@@ -11379,6 +11389,7 @@ function replayFrame(dt){
        the camera has to follow */
     RP.look.lerp(target, 1 - Math.exp(-dt*(4.5 + 160/Math.max(20, dist))));
     RP.fov += (want - RP.fov)*(1 - Math.exp(-dt*(RP.lock ? 1.6 : 2.6)));
+    if (RP.t >= RP.end) lensStop(want, target);      // (RTR56)
   }
   cam.position.copy(cpos); cam.fov = RP.fov; cam.updateProjectionMatrix();
   cam.lookAt(RP.look);
@@ -11619,12 +11630,13 @@ function openPatrol(data, back){
   document.body.classList.add('replaying');
   rpEl.hidden = false;
   if (AC && crowdGain) crowdGain.gain.value = 0.015;
-  RP.on = true;
+  RP.air = performance.now()/1000; RP.on = true;
 }
 function patrolFrame(dt){
   dt = Math.max(0, dt || 0);
   const D = RP.data, sh = patShot(), F = D.films[sh.fi], hz = RP.hz;
   const N = F.s[0].length, dur = (N - 1)/hz;
+  if (RP.t < dur) RP.air += dt*RP.speed;
   RP.t += dt*RP.speed;
   if (RP.t >= dur){
     if (RP.si < RP.seq.length - 1){ RP.si++; patStartShot(); return patrolFrame(0); }
@@ -11713,6 +11725,7 @@ function patrolFrame(dt){
     const kk = 1 - Math.exp(-dt*6);
     RP.look.lerp(_pt, kk); RP.camPos.lerp(_pc, kk);
     RP.fov += (want - RP.fov)*(1 - Math.exp(-dt*2.4));
+    if (RP.t >= dur && lensStop(want, _pt)) RP.camPos.copy(_pc);      // (RTR56)
   }
   cam.position.copy(RP.camPos); cam.fov = RP.fov; cam.updateProjectionMatrix();
   cam.lookAt(RP.look);
