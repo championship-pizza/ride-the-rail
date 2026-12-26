@@ -35,7 +35,7 @@ works.
 
 ## When you change the game
 
-Edit `index.html`, then **bump `CACHE` in `sw.js`** — `rtr-v20` to `rtr-v21`.
+Edit `index.html`, then **bump `CACHE` in `sw.js`** — `rtr-v21` to `rtr-v22`.
 
 That version string is the entire upgrade mechanism. The worker deletes any
 cache that isn't the current one when it activates, so bumping it is what
@@ -49,7 +49,7 @@ second one uses it.
 
 | | |
 |---|---|
-| `index.html` | the whole game (RTR52) — one file, 4.3 MB with its sounds and the Rider's Guide embedded |
+| `index.html` | the whole game (RTR53) — one file, 4.3 MB with its sounds and the Rider's Guide embedded |
 | `three.min.js` | three.js r128, vendored so it works offline |
 | `manifest.webmanifest` | name, icons, colours, fullscreen landscape |
 | `sw.js` | the offline cache |
