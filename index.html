@@ -3847,7 +3847,7 @@
 /* which build this is, printed at the foot of the home page — worth having
    when the game is installed from the home screen and there is no address
    bar to tell you */
-const VERSION = 'RTR51';
+const VERSION = 'RTR52';
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 
 /* ══ the device ═════════════════════════════════════════════════════════
@@ -6483,20 +6483,20 @@ const REIN_F = 0.28, REIN_Z = 0.160, REIN_UP = 0.014;
    over his hips the way a silk does, with the white of the breeches showing
    behind it. */
 const J_SEAT = [
-  {x:-0.162, y:1.716, z:0, w:0.072, d:0.036},
-  {x:-0.082, y:1.716, z:0, w:0.128, d:0.070},   // broad and low, not a ball
-  {x: 0.012, y:1.746, z:0, w:0.118, d:0.068},
-  {x: 0.092, y:1.782, z:0, w:0.098, d:0.058}
+  {x:-0.19, y:1.852, z:0, w:0.07, d:0.045},
+  {x:-0.15, y:1.872, z:0, w:0.128, d:0.088},
+  {x:-0.075, y:1.884, z:0, w:0.142, d:0.104},
+  {x:0.03, y:1.888, z:0, w:0.126, d:0.094}
 ];
 const J_SPINE = [
-  {x:-0.108, y:1.800, z:0, w:0.110, d:0.078},   // the tail of the jacket over his seat
-  {x:-0.020, y:1.808, z:0, w:0.122, d:0.086},   // hips, the highest thing on him
-  {x: 0.104, y:1.826, z:0, w:0.108, d:0.072},   // the small of the back, a shade hollow
-  {x: 0.232, y:1.868, z:0, w:0.126, d:0.082},   // the ribs filling out
-  {x: 0.330, y:1.904, z:0, w:0.148, d:0.086},   // chest
-  {x: 0.396, y:1.930, z:0, w:0.146, d:0.068},   // across the shoulder blades
-  {x: 0.432, y:1.940, z:0, w:0.092, d:0.044},   // the collar, closing on the neck
-  {x: 0.448, y:1.946, z:0, w:0.052, d:0.032}
+  {x:-0.088, y:1.894, z:0, w:0.134, d:0.1},
+  {x:0.01, y:1.908, z:0, w:0.132, d:0.101},
+  {x:0.12, y:1.927, z:0, w:0.128, d:0.099},
+  {x:0.23, y:1.956, z:0, w:0.142, d:0.106},
+  {x:0.33, y:1.985, z:0, w:0.158, d:0.106},
+  {x:0.402, y:2.004, z:0, w:0.152, d:0.088},
+  {x:0.446, y:2.013, z:0, w:0.096, d:0.056},
+  {x:0.464, y:2.017, z:0, w:0.056, d:0.038}
 ];
 /* The arm as one run: shoulder, a bend at the elbow out and down, and the
    forearm back up to the wrist. Drawn in one piece and rounded through the
@@ -6537,12 +6537,12 @@ const J_BOOT = [
    brow — and the peak cut off that brow as a flat blade rather than tapering
    to a point, which is the difference between a helmet and a beak. */
 const J_HELM = [
-  {x:0.494, y:2.030, z:0, w:0.046, d:0.048},
-  {x:0.522, y:2.038, z:0, w:0.080, d:0.078},
-  {x:0.550, y:2.042, z:0, w:0.086, d:0.085},
-  {x:0.602, y:2.034, z:0, w:0.083, d:0.080},
-  {x:0.648, y:2.016, z:0, w:0.064, d:0.060},
-  {x:0.680, y:1.998, z:0, w:0.030, d:0.026}
+  {x:0.476, y:2.022, z:0, w:0.046, d:0.05},
+  {x:0.5, y:2.036, z:0, w:0.086, d:0.086},
+  {x:0.54, y:2.046, z:0, w:0.1, d:0.1},
+  {x:0.6, y:2.04, z:0, w:0.098, d:0.096},
+  {x:0.652, y:2.018, z:0, w:0.08, d:0.076},
+  {x:0.69, y:1.996, z:0, w:0.04, d:0.034}
 ];
 const J_PEAK = [
   {x:0.644, y:1.992, z:0, w:0.086, d:0.015},
@@ -6554,9 +6554,9 @@ const J_PEAK = [
    It comes in two lengths: the lower on his back, the upper on his head, so
    the joint between them is the one the head turns on. */
 const J_NECK = [
-  {x:0.412, y:1.920, z:0, w:0.052, d:0.049},
-  {x:0.462, y:1.912, z:0, w:0.046, d:0.045},
-  {x:0.512, y:1.912, z:0, w:0.043, d:0.043}
+  {x:0.418, y:1.99, z:0, w:0.056, d:0.053},
+  {x:0.466, y:1.988, z:0, w:0.049, d:0.048},
+  {x:0.512, y:1.987, z:0, w:0.045, d:0.045}
 ];
 const J_NECK_UP = [
   {x:0.494, y:1.912, z:0, w:0.043, d:0.043},
@@ -6702,6 +6702,9 @@ function aimTube(mesh, ax, ay, az, bx, by, bz){
 const reinTube = m => new THREE.Mesh(
   cachedGeo('rein', () => new THREE.CylinderGeometry(0.0118, 0.0118, 1, 5, 1, true)), m);
 
+const LG = { hip:[-0.060-JX, 1.872-JY], foot:[0.200-JX, 1.378-JY], a:0.412, b:0.384 }, AR = { sh:[0.402-JX, 1.986-JY], a:0.295, b:0.285 };
+/* two bones from root to end, bent to the side `sg`: returns both angles */
+function bend2(rx, ry, ex, ey, a, b, sg){ const dx = ex-rx, dy = ey-ry, D = Math.min(a+b-0.002, Math.max(0.05, Math.hypot(dx, dy))), th = Math.atan2(dy, dx), A = Math.acos(Math.max(-1, Math.min(1, (a*a+D*D-b*b)/(2*a*D)))); const p = th+sg*A, kx = rx+Math.cos(p)*a, ky = ry+Math.sin(p)*a, ux = Math.cos(th)*D+rx, uy = Math.sin(th)*D+ry; return [p, Math.atan2(uy-ky, ux-kx), kx, ky, ux, uy]; }
 function makeJockey(mBody, mSleeve, mCap, seed){
   const R = LITE ? 7 : 9, RH = LITE ? 9 : 12;
   const g = new THREE.Group();                 // at the hip
@@ -6712,22 +6715,20 @@ function makeJockey(mBody, mSleeve, mCap, seed){
 
   /* legs first: they belong to the horse's frame, not the crouch, because a
      jockey's knee stays on the saddle whatever his shoulders are doing */
+  /* both legs do the same thing, so each length is one group with a left and a right in it */
+  const thighs = new THREE.Group(), shins = new THREE.Group(); g.add(thighs); g.add(shins);
+  const ankle = bend2(LG.hip[0], LG.hip[1], LG.foot[0], LG.foot[1], LG.a, LG.b, 1)[1], ca = Math.cos(ankle), sa = Math.sin(ankle);
   for (const sz of [-1, 1]){
-    const T = sz < 0 ? mirror(J_THIGH) : J_THIGH, B = sz < 0 ? mirror(J_BOOT) : J_BOOT;
-    add(g, T, M_BREECH, R, 3);
-    add(g, B, M_BOOT, R, 3, 2.35);
-    /* the stirrup: the leather doubled down off the bar, and the iron the
-       ball of the foot rests in */
-    const bar = [J_BAR[0], J_BAR[1], sz*J_BAR[2]], iron = [J_IRON[0], J_IRON[1], sz*J_IRON[2]];
-    g.add(sweepMesh(rel([
-      {x:bar[0],  y:bar[1],  z:bar[2],  w:0.030, d:0.011},
-      {x:(bar[0]+iron[0])/2 - 0.012, y:(bar[1]+iron[1])/2, z:(bar[2]+iron[2])/2, w:0.026, d:0.010},
-      {x:iron[0], y:iron[1]+0.012, z:iron[2], w:0.022, d:0.009}
-    ]), M_TACK, 5, 2));
-    const ir = new THREE.Mesh(
-      cachedGeo('iron', () => new THREE.TorusGeometry(0.055, 0.0105, 4, 12)), M_IRON);
-    ir.position.set(iron[0]-JX, iron[1]-JY, iron[2]);
-    ir.rotation.set(0, 0, 0.14); g.add(ir);
+    const S3 = k => k.map(q => ({ x:q[0], y:q[1], z:q[2]*sz, w:q[3], d:q[4] })), fx = LG.foot[0], fy = LG.foot[1];
+    const footAt = k => k.map(q => [LG.b+q[0]*ca+q[1]*sa, -q[0]*sa+q[1]*ca, q[2], q[3], q[4]]);       // laid flat, seen from the shin
+    thighs.add(sweepMesh(S3([[-0.030,0.004,0.070,0.074,0.080],[0.05,0.006,0.105,0.094,0.096],[0.18,0.004,0.178,0.086,0.082],[0.30,0.002,0.232,0.069,0.066],[0.385,0,0.254,0.059,0.060],[0.424,-0.003,0.260,0.050,0.050],[0.446,-0.004,0.262,0.026,0.028]]), M_BREECH, R, 3));
+    shins.add(sweepMesh(S3([[-0.026,0,0.261,0.034,0.036],[0,0.002,0.262,0.056,0.058],[0.07,-0.006,0.270,0.054,0.060],[0.135,-0.010,0.280,0.049,0.056]]), M_BREECH, R, 3));
+    shins.add(sweepMesh(S3([[0.115,-0.009,0.279,0.054,0.060],[0.135,-0.010,0.281,0.055,0.061],[0.20,-0.010,0.290,0.051,0.056],[0.30,-0.004,0.304,0.038,0.042],[0.372,0,0.312,0.034,0.038]]), M_BOOT, R, 3, 2.2));
+    shins.add(sweepMesh(S3(footAt([[-0.045,-0.020,0.312,0.030,0.028],[0,-0.012,0.313,0.037,0.040],[0.06,-0.030,0.315,0.037,0.030],[0.125,-0.036,0.315,0.032,0.024],[0.155,-0.036,0.315,0.018,0.014]])), M_BOOT, R, 3, 2.2));
+    const bar = [J_BAR[0]-JX, J_BAR[1]+0.03-JY, sz*J_BAR[2]], iron = [fx+0.078, fy-0.045, sz*0.315];
+    g.add(sweepMesh([{x:bar[0],y:bar[1],z:bar[2],w:0.024,d:0.009},{x:(bar[0]+iron[0])/2,y:(bar[1]+iron[1])/2+0.03,z:(bar[2]+iron[2])/2+sz*0.022,w:0.021,d:0.008},{x:iron[0],y:iron[1]+0.10,z:iron[2],w:0.018,d:0.008}], M_TACK, 5, 2));
+    const ir = new THREE.Mesh(cachedGeo('iron', () => new THREE.TorusGeometry(0.055, 0.0105, 4, 12)), M_IRON);
+    ir.position.set(iron[0], iron[1]+0.045, iron[2]); ir.rotation.set(0, Math.PI/2, 0); g.add(ir);
   }
 
   /* the seat, and the flat back over it. The safety vest is a thin shell
@@ -6740,7 +6741,7 @@ function makeJockey(mBody, mSleeve, mCap, seed){
   const v = riderLook(seed === undefined ? 1 : seed), mSkin = SKIN_TONES[v.skin];
   add(lean, J_NECK, mSkin, 8, 3);
   const hd = new THREE.Group();
-  hd.position.set(J_HP[0] - JX, J_HP[1] - JY, 0);
+  hd.position.set(J_HP[0] - JX, J_HP[1] + 0.075 - JY, 0);
   hd.userData.tilt = v.tilt; hd.userData.yaw = v.yaw;
   lean.add(hd);
   const relH = keys => keys.map(k => Object.assign({}, k, {x:k.x - J_HP[0], y:k.y - J_HP[1]}));
@@ -6758,7 +6759,8 @@ function makeJockey(mBody, mSleeve, mCap, seed){
   /* The goggles' strap round the back of the shell. It is one dark line in a
      picture of one flat colour, and it is what tells a helmet from a ball at
      the distance the next horse is away from you. */
-  hd.add(sweepMesh(relH([
+  const onHelm = keys => keys.map(k => Object.assign({}, k, { x:0.572+(k.x-0.572)*1.19, y:2.032+(k.y-2.020)*1.15, z:k.z*1.19 }));
+  hd.add(sweepMesh(relH(onHelm([
     {x:0.648, y:2.008, z: 0.054, w:0.0095, d:0.0095},
     {x:0.606, y:2.020, z: 0.080, w:0.0095, d:0.0095},
     {x:0.552, y:2.026, z: 0.090, w:0.0095, d:0.0095},
@@ -6770,33 +6772,30 @@ function makeJockey(mBody, mSleeve, mCap, seed){
     {x:0.552, y:2.026, z:-0.090, w:0.0095, d:0.0095},
     {x:0.606, y:2.020, z:-0.080, w:0.0095, d:0.0095},
     {x:0.648, y:2.008, z:-0.054, w:0.0095, d:0.0095}
-  ]), M_GOGG, 5, 2));
+  ])), M_GOGG, 5, 2));
   /* goggles pushed up on the shell, and the harness down under the jaw —
      (RTR25) along this rider's own jaw now, since he has one */
-  hd.add(sweepMesh(relH([
+  hd.add(sweepMesh(relH(onHelm([
     {x:0.602, y:2.028, z:-0.080, w:0.019, d:0.026},
     {x:0.630, y:2.014, z: 0.000, w:0.021, d:0.028},
     {x:0.602, y:2.028, z: 0.080, w:0.019, d:0.026}
-  ]), M_GOGG, 6, 4));
+  ])), M_GOGG, 6, 4));
   hd.add(sweepMesh(relH(strapKeys(v)), M_GOGG, 4, 2));
 
   /* the arms, each hung off its own shoulder so the pump turns there */
-  const arms = [], SZ = J_ARM[0].z;
+  const arms = [], fores = [];
   for (const sz of [-1, 1]){
-    const a = new THREE.Group();
-    a.position.set(JK.sh[0], JK.sh[1], sz*SZ);
-    const off = keys => (sz < 0 ? mirror(keys) : keys).map(k => Object.assign({}, k,
-      {x:k.x - JX - JK.sh[0], y:k.y - JY - JK.sh[1], z:k.z - sz*SZ}));
-    a.add(silkMesh(off(J_ARM), mSleeve, R, 4, undefined, 'sleeve'));   // (RTR39)
-    a.add(sweepMesh(off(J_GLOVE), M_GLOVE, R, 3));
-    lean.add(a); arms.push(a);
+    const S3 = k => k.map(q => ({ x:q[0], y:q[1], z:q[2]*sz, w:q[3], d:q[4] })), a = new THREE.Group(), f = new THREE.Group();
+    a.add(silkMesh(S3([[-0.050,0.012,0.070,0.066,0.070],[0,0.006,0.140,0.074,0.076],[0.09,0,0.178,0.066,0.068],[0.20,-0.004,0.204,0.056,0.058],[0.29,0,0.214,0.050,0.052],[0.315,0,0.212,0.030,0.032]]), mSleeve, R, 4, undefined, 'sleeve'));
+    f.add(silkMesh(S3([[-0.020,0,0.213,0.034,0.036],[0.01,0,0.213,0.050,0.052],[0.09,-0.003,0.192,0.049,0.050],[0.18,-0.002,0.160,0.039,0.040],[0.236,0,0.138,0.031,0.032]]), mSleeve, R, 4, undefined, 'sleeve'));
+    f.add(sweepMesh(S3([[0.224,0,0.142,0.031,0.032],[0.262,0.002,0.128,0.038,0.042],[0.298,0.002,0.118,0.041,0.045],[0.330,-0.004,0.112,0.026,0.030]]), M_GLOVE, R, 3));
+    g.add(a); g.add(f); arms.push(a); fores.push(f);
   }
   /* The crop, carried back and out along the outside of his arm until it is
      wanted — where it can be seen, which at this size is the whole point of
      drawing it. Its own joint, at the fist. */
   const crop = new THREE.Group();
-  crop.position.set(J_GLOVE[1].x - JX - JK.sh[0], J_GLOVE[1].y - JY - JK.sh[1],
-                    J_GLOVE[1].z - SZ);
+  crop.position.set(0.285, 0, 0.122);
   crop.add(sweepMesh([
     {x: 0.020, y: 0.008, z: 0.000, w:0.0125, d:0.0125},
     {x:-0.090, y:-0.062, z: 0.084, w:0.0102, d:0.0102},
@@ -6804,12 +6803,12 @@ function makeJockey(mBody, mSleeve, mCap, seed){
   ], M_CROP, 5, 3));
   const popper = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.007, 0.030), M_CROP);
   popper.position.set(-0.216, -0.146, 0.182); popper.rotation.set(0, -0.62, -0.62); crop.add(popper);
-  arms[1].add(crop);
+  fores[1].add(crop);
 
   /* the reins, one to each bit ring, re-aimed every frame */
   const reins = [reinTube(M_BRIDLE), reinTube(M_BRIDLE), reinTube(M_BRIDLE), reinTube(M_BRIDLE)];
 
-  g.userData.lean = lean; g.userData.arms = arms; g.userData.crop = crop; g.userData.hd = hd;
+  g.userData.lean = lean; g.userData.arms = arms; g.userData.crop = crop; g.userData.hd = hd; g.userData.fores = fores; g.userData.thighs = thighs; g.userData.shins = shins;
   g.position.set(JX, JY, 0);
   return { jock: g, reins };
 }
@@ -6995,6 +6994,17 @@ function setMouth(g, open, lip, side){ const m = g.userData.m, P = g.attributes.
   for (let k=0;k<m.kc;k++){ join(m.U[k][0], m.J[k][NL]); join(m.U[k][NU], m.J[k][0]); } N.needsUpdate = true; }
 return { make, paint, faces, markOf, mouthHead, setMouth, mouthMove, pt };
 })();
+/* (RTR52) Every horse his own: a height from 15.2 to 17 hands, and one of eight
+   ways of going, both fixed by his place on the roster. Looks only: nothing in
+   the racing reads them. */
+const own = (id, k) => { const s = Math.sin((id+1)*127.1+k*311.7)*43758.5453; return s-Math.floor(s); };
+const handsOf = id => { const t = (own(id,1)+own(id,2)+own(id,3))/3, u = Math.max(0, Math.min(1, 0.5+(t-0.5)*1.45)); return 15.5 + 1.5*u; };   // 15.2 hands is 15.5 in tenths
+const sizeOf = id => handsOf(id)*0.1016/1.70;               // the sculpt stands 1.70 m at the withers
+const WAYS = [ // units a stride at the sculpt's size, rise, rock, neck carriage, nod, reach and fold
+  {u:7.00,l:1.00,p:1.00,n:0.00,m:1.00,r:1.00,f:1.00},{u:7.35,l:0.86,p:0.90,n:-0.06,m:1.10,r:1.06,f:0.94},{u:6.70,l:1.10,p:1.15,n:0.07,m:0.85,r:0.95,f:1.08},{u:7.15,l:0.92,p:1.12,n:0.03,m:1.20,r:1.02,f:1.05},
+  {u:6.85,l:1.06,p:0.85,n:-0.03,m:0.80,r:0.98,f:0.96},{u:7.25,l:0.95,p:1.05,n:-0.09,m:0.95,r:1.04,f:1.02},{u:6.78,l:1.00,p:1.05,n:0.05,m:1.15,r:0.97,f:1.06},{u:7.08,l:1.08,p:0.95,n:0.00,m:0.90,r:1.00,f:0.97}];
+const wayOf = id => Math.floor(own(id,7)*WAYS.length)%WAYS.length;
+const _so = new Map(), strideOf = id => { let v = _so.get(id); if (v === undefined) _so.set(id, v = WAYS[wayOf(id)].u*sizeOf(id)); return v; };        // metres a stride, so planted feet stay planted
 const HORSE = (() => {
 /* ── the stride ─────────────────────────────────────────────────────────
    Sixteen stills, one stride. Each number is a bone's angle in degrees from
@@ -7038,8 +7048,8 @@ const wave = (k, peak) => Math.cos((k-peak)/16*TAU);
 /* the trunk through the stride: rise and fall, pitch, the loin folding and
    opening, and the neck working against it */
 const trunkPose = k => ({
-  lift: -0.040 + 0.030*wave(k, 4.6), pitch: 0.050*wave(k, 8.6),
-  loin: 0.150*wave(k, 6.6) - 0.02, neck1: -0.090 + 0.075*wave(k, 8.4), neck2: -0.020 + 0.055*wave(k, 9.2), head: 0.075*wave(k, 2.0)
+  lift: -0.072 + 0.052*wave(k, 5.3), pitch: 0.037*wave(k, 14.1),
+  loin: 0.11*wave(k, 6.6) - 0.02, neck1: -0.09 + 0.105*wave(k, 7.0), neck2: -0.020 + 0.06*wave(k, 7.8), head: 0.075*wave(k, 2.0)
 });
 const LEGS = [                                         // side, plan, traced curves, when it lands and leaves (in stills)
   { n:'L', fore:true,  c:'foreFirst',  on:13.25, off:17.05 }, { n:'R', fore:true,  c:'foreSecond', on:15.75, off:19.45 },
@@ -7062,7 +7072,7 @@ function buildGait(LEGS, trunkPose, STRIDE_UNITS, curves, femA, femB){
     const upper = k => L.fore ? ang(0) + 0.26*(up(k+0.4)-0.12) : (27 + femA*wave(k, L.on-1.2) + femB*wave(2*k, 2*L.on))*D2R;
     const raw = k => { const b = base(k), a0 = upper(k), J = dirv(a0, len(0)); let p = [b[0]+J[0], b[1]+J[1]]; const j = p.slice();
       const v1 = dirv(up(k), len(1)), v2 = dirv(can(k), len(2)), v3 = dirv(pas(k), len(3)); return { b, a0, j, f:[p[0]+v1[0]+v2[0], p[1]+v1[1]+v2[1]], c:[p[0]+v1[0]+v2[0]+v3[0], p[1]+v1[1]+v2[1]+v3[1]] }; };
-    let xc = 0; for (let i=0;i<=8;i++) xc += raw(L.on+(L.off-L.on)*i/8).c[0]/9;
+    let xc = 0; for (let i=0;i<=8;i++) xc += raw(L.on+(L.off-L.on)*i/8).c[0]/9; if (!L.fore) xc -= 0.16;
     const row = [];
     for (let s=0;s<SAMPLES;s++){
       let k = s/SAMPLES*16; const near = [k-16,k,k+16].reduce((a,b) => Math.abs(b-mid) < Math.abs(a-mid) ? b : a); k = near;
@@ -7097,7 +7107,9 @@ const WALK_CURVE = {
 const walkTrunk = k => { const w = k/16*TAU; return { lift:-0.012+0.012*Math.sin(2*w), pitch:0.008*Math.sin(2*w+1), loin:0.02*Math.sin(w), neck1:-0.05-0.035*Math.sin(2*w-0.9), neck2:-0.02-0.02*Math.sin(2*w-1.2), head:-0.03*Math.sin(2*w-1.5) }; };
 const WALK_ON = [0.25, 0.75, 0.00, 0.50];               // the parade's footfalls, in LEGS order
 const WALK_LEGS = LEGS.map((L, i) => ({ n:L.n, fore:L.fore, on:WALK_ON[i]*16, off:WALK_ON[i]*16+9.9 }));
-const GALLOP = buildGait(LEGS, trunkPose, 7.0, L => { const T = TRACE[L.c]; return [loopCurve(T.up), loopCurve(T.can), loopCurve(T.pas)]; }, 20, 5);
+const mean = a => a.reduce((s, v) => s+v, 0)/a.length, about = (a, q) => { const m = mean(a); return a.map(v => m+(v-m)*q); };
+const GAITS = WAYS.map(W => { const trunk = k => { const t = trunkPose(k), b0 = -0.09; return { lift: -0.072+(t.lift-(-0.072))*W.l, pitch: t.pitch*W.p, loin: t.loin, neck1: b0+W.n+(t.neck1-b0)*W.m, neck2: t.neck2+W.n*0.4, head: t.head }; };
+  return { trunk, G: buildGait(LEGS, trunk, W.u, L => { const T = TRACE[L.c]; return [loopCurve(about(T.up, W.r)), loopCurve(about(T.can, W.f)), loopCurve(T.pas)]; }, 20, 5) }; });
 const WALK = buildGait(WALK_LEGS, walkTrunk, 1.9, L => { const T = WALK_CURVE[L.fore ? 'fore' : 'hind'], f = a => { const c = loopCurve(a); return k => c(k-L.on); }; return [f(T.up), f(T.can), f(T.pas)]; }, 12, 0);
 /* the game's phase and the stills share their zero: the leading foreleg landing */
 const PHASE0 = 0.016;
@@ -7241,7 +7253,7 @@ function make(coatIdx, silkIdx, rider, cloth){
   const skin = new THREE.SkinnedMesh(coatGeos(coat)[0], mHide); g.add(skin); skin.bind(new THREE.Skeleton(bones));
   /* the bones go to the graphics card once a pose, not once for every picture drawn of it */
   { const sk = skin.skeleton, up = sk.update; u.dirty = true; sk.update = function(){ if (u.dirty || !this.boneTexture){ u.dirty = false; up.call(this); } }; }
-  u.skin = skin; u.by = by; u.coat = coat;
+  u.skin = skin; u.by = by; u.coat = coat; u.way = wayOf(coatIdx); u.size = sizeOf(coatIdx); u.stride = strideOf(coatIdx); g.scale.setScalar(u.size);
 
   u.hooves = LEGS.map(L => { const piv = new THREE.Group(), P0 = L.fore ? BONE_AT.fpasR : BONE_AT.hpasR, K = L.fore ? CORONET.fore : CORONET.hind, y0 = -K[1]; piv.position.set(K[0]-P0[0], K[1]-P0[1], (L.n === 'R' ? 1 : -1)*(L.fore ? 0.139 : 0.145)); piv.scale.set(0.92, 1, 0.92);
     piv.add(new THREE.Mesh(cachedGeo('hoof48', () => skinGeo([hoofRing(-0.006, 0.020, 0.016, 0.034, 0.033, 0.034), hoofRing(0, 0.004, 0.018, 0.0425, 0.041, 0.0415), hoofRing(0.012, y0+0.034, 0.008, 0.055, 0.046, 0.050), hoofRing(0.020, y0+0.002, 0, 0.066, 0.050, 0.057)])), M_HOOF));
@@ -7263,7 +7275,7 @@ function make(coatIdx, silkIdx, rider, cloth){
   const H = hairSet(coatLin(coat.p).multiplyScalar(0.75)); u.hair = H;
   u.locks = H.mats.map(q => { const m = new THREE.Mesh(hairLevels()[0][0], q.m); m.customDepthMaterial = q.d; g.add(m); return m; });
   u.mats = [mHide, mFace, mCoat, mPoint, mBody, mSleeve, mCap, mCloth, ...H.mats.flatMap(q => [q.m, q.d])];
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); skin.receiveShadow = true;
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.material !== M_GLOVE && !reins.includes(o); }); skin.receiveShadow = true;
   head.traverse(o => { if (o.isMesh && o !== u.face && o.material !== mCoat) o.castShadow = false; });      // (RTR49) straps, eyes and forelock are lost in the head's own shadow
   setLevel(g, 0); gallop(g, 0, 0, 0);            // so a horse is never seen in its build pose
   return g;
@@ -7271,7 +7283,7 @@ function make(coatIdx, silkIdx, rider, cloth){
 function setLevel(h, lv){ const u = h.userData; if (u.level === lv) return; u.level = lv; u.skin.geometry = coatGeos(u.coat)[lv]; u.face.geometry = u.faces[lv]; u.fine.forEach(m => { m.visible = lv < 2; });
   u.locks.forEach((m, i) => { m.geometry = hairLevels()[lv][i]; u.hair.mats[i].h.uSegs.value = m.geometry.userData.segs; m.castShadow = lv < 1; }); }
 /* nothing of the rider or his kit, for the stall */
-function strip(h){ const u = h.userData; u.jock.visible = false; u.reins.forEach(r => r.visible = false); u.tack.forEach(t => t.visible = false); }
+function strip(h){ const u = h.userData; h.scale.setScalar(1); u.jock.visible = false; u.reins.forEach(r => r.visible = false); u.tack.forEach(t => t.visible = false); }
 
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 /* set the skeleton: a gait at still k, `amp` of the way from standing square */
@@ -7296,9 +7308,10 @@ function follow(u, w, wind, tilt){
 function gallop(h, phase, drive, crop, go){
   const u = h.userData, amp = go === undefined ? 1 : go, k = (((phase+PHASE0)%1)+1)%1*16, w = k/16*TAU;
   if (u.walked){ u.walked = false; }
-  const t = setBones(u, GALLOP, trunkPose, k, amp); follow(u, w, amp, -0.9+amp*(1.084+0.10*Math.sin(w-1.2)));
+  const W = GAITS[u.way||0], t = setBones(u, W.G, W.trunk, k, amp); follow(u, w, amp, -0.9+amp*(1.084+0.10*Math.sin(w-1.2)));
   /* the rider goes with her back, a little less than she does */
-  u.jock.position.y = JY+t.lift*0.80+0.012; u.jock.rotation.z = t.pitch*0.45; poseRider(u, w, drive, crop);
+  u.jock.position.y = JY+t.lift*0.80+0.012; u.jock.rotation.z = t.pitch*0.45;
+  poseRider(u, w, drive, crop, 0, k, amp);
 }
 function walk(h, phase){
   const u = h.userData, k = ((phase%1)+1)%1*16, w = k/16*TAU, t = setBones(u, WALK, walkTrunk, k, 1);
@@ -7350,15 +7363,21 @@ const _jh = [0,0,0], _jb = [0,0,0], _jm = [0,0,0];
    up about his hip by SIT_LEAN, and brings his hands to HAND_SIT, low in
    front of him on a longer rein. The arm is let turn further to reach them. */
 const HEAD_KEEP = 0.8;   // (RTR25) how much of the lean his head takes back out
-const SIT_LEAN = 0.80, SIT_DROP = 0.04, HAND_SIT = [0.50, 1.92];
-function poseRider(u, w, drive, crop, sit){
+const SIT_LEAN = 0.80, SIT_DROP = 0.04, SIT_HIP = 0.10, HAND_SIT = [0.50, 1.92];
+function poseRider(u, w, drive, crop, sit, kk, go){
   const st = sit || 0;
   const j = u.jock, d = j.userData;
   const dr = Math.max(-1, Math.min(1, drive || 0)), hard = Math.max(0, dr);
   const cs = Math.max(0, Math.min(1, crop || 0));
   const beat = Math.sin(w - 0.55);
   /* the crouch: down over her in the drive, up off her in a hold */
-  const lean = -0.20*hard + 0.125*Math.max(0, -dr) - 0.028*beat*(0.45 + 0.85*hard) + SIT_LEAN*st;
+  /* (RTR52) kk is where he is in the stride, in stills. A real jockey rides
+     15 cm up and down and 10 forward and back, his hands going with her neck.
+     Left out (the walk, a horse snatched up) he only sits or stands. */
+  const eff = kk === undefined ? 0 : Math.min(1, 0.45 + 0.65*hard)*(go === undefined ? 1 : go), at16 = q => Math.cos((kk-q)/16*Math.PI*2);
+  const push = eff ? at16(15.5) : 0;
+  d.lean.position.set(eff ? 0.05*eff*at16(10.2) : 0, (eff ? 0.035*eff*at16(4.6) : 0) - SIT_HIP*st, 0);
+  const lean = -0.045*push*eff + 0.07*(1-hard) + 0.10*Math.max(0, -dr) - 0.028*beat*(0.45 + 0.85*hard) + SIT_LEAN*st;
   d.lean.rotation.z = lean;
   /* (RTR25) his head stays up and looking where he's going: it gives back
      most of the lean, sat up or down over her, and keeps his own carriage */
@@ -7375,19 +7394,17 @@ function poseRider(u, w, drive, crop, sit){
   let ty = HAND_CRUISE[1] + (HAND_DRIVE[1]-HAND_CRUISE[1])*hard
                             + (HAND_HOLD[1] -HAND_CRUISE[1])*soft
                             + 0.008*beat*(0.30 + 1.0*hard);
+  tx += 0.05*push*eff; ty -= 0.02*push*eff;
   if (st){ tx += (HAND_SIT[0] - tx)*st; ty += (HAND_SIT[1] - SIT_DROP*st - ty)*st; }
-  const S = JK.sh, H = JK.hd;
-  const cl = Math.cos(lean), sl = Math.sin(lean);
-  const sx0 = S[0]*cl - S[1]*sl, sy0 = S[0]*sl + S[1]*cl;       // shoulder, after the crouch
-  const L = Math.hypot(H[0]-S[0], H[1]-S[1]);                   // his arm, which does not stretch
-  const a0 = Math.atan2(H[1]-S[1], H[0]-S[0]);                  // the angle it was built at
-  const a1 = Math.atan2(ty - JY - sy0, tx - JX - sx0);          // and the one it wants now
-  /* the arm group turns inside `lean`, so the crouch comes back out of it */
-  const armA = Math.max(-0.75 - 1.25*st, Math.min(0.75, a1 - a0 - lean));
-  d.arms[0].rotation.z = armA;
-  d.arms[1].rotation.z = armA + 0.55*arc;
+  const LP = d.lean.position, cl = Math.cos(lean), sl = Math.sin(lean), at = q => [q[0]*cl-q[1]*sl+LP.x, q[0]*sl+q[1]*cl+LP.y];
+  const HP = at(LG.hip), SH = at(AR.sh), hnd = [];
+  { const q = bend2(HP[0], HP[1], LG.foot[0], LG.foot[1], LG.a, LG.b, 1), T = d.thighs, B = d.shins;
+    T.position.set(HP[0], HP[1], 0); T.rotation.z = q[0]; B.position.set(q[2], q[3], 0); B.rotation.z = q[1]; }
+  for (let i=0;i<2;i++){
+    const e = i ? arc : 0, m = bend2(SH[0], SH[1], tx-JX-0.17*e, ty-JY+0.27*e, AR.a, AR.b, -1), A = d.arms[i], F = d.fores[i];
+    A.position.set(SH[0], SH[1], 0); A.rotation.z = m[0]; F.position.set(m[2], m[3], 0); F.rotation.z = m[1]; hnd.push([m[4], m[5]]);
+  }
   d.crop.rotation.z = 0.16 + 2.9*arc;
-
   /* The reins, hand to bit, down the side of her neck. Both ends move — his
      hands with the crouch, the bit with her head — so they are aimed rather
      than built, and never come adrift at either end. The bend between them
@@ -7397,9 +7414,8 @@ function poseRider(u, w, drive, crop, sit){
   const hd = u.rh, ch = Math.cos(hd.rotation.z), sh = Math.sin(hd.rotation.z);
   for (let i=0;i<2;i++){
     const sx = i ? 1 : -1, b = BIT_L[i];
-    const ang = armA + lean + a0 + (i ? 0.55*arc : 0);
-    _jh[0] = j.position.x + sx0 + Math.cos(ang)*L;
-    _jh[1] = j.position.y + sy0 + Math.sin(ang)*L;
+    _jh[0] = j.position.x + hnd[i][0];
+    _jh[1] = j.position.y + hnd[i][1];
     _jh[2] = sx*JK.hz;
     _jb[0] = hd.position.x + b[0]*ch - b[1]*sh;
     _jb[1] = hd.position.y + b[0]*sh + b[1]*ch;
@@ -8042,7 +8058,7 @@ let whipsLeft=WHIPS, whipCool=0;
    clock from the off (the beam's clock, raceT, only starts after the run-up) */
 let INTERF = [], runT = 0;
 let shake=0, notes=[], callText='', PAR=16.9;
-const STRIDE_LEN = 7.0;
+/* (RTR52) how far a stride carries him is strideOf(id), beside HORSE */
 /* Fractions are the LEADER's, called at each quarter mile from the start,
    and each one is the elapsed time of the whole race to that point rather
    than that section on its own — what a tote board shows. Your own speed is
@@ -8462,7 +8478,7 @@ function stepRival(r, dt){
        comes back to hand */
     r.v = Math.max(PULLUP_FLOOR, r.v - PULLUP*dt);
     r.s += r.v*dt;
-    r.phase = (r.phase + (r.v/STRIDE_LEN)*dt)%1;
+    r.phase = (r.phase + (r.v/strideOf(r.id))*dt)%1;
     return;
   }
   /* he sees you coming. Horses do not quicken instantly, and an empty one
@@ -8701,7 +8717,7 @@ function stepRival(r, dt){
   const dist = r.v*dt, ds = dist/(1+t.curv*r.w);
   r.s += ds; r.groundLost += dist - ds;
   if (!r.callEarly && r.s/TOTAL > 0.28) r.callEarly = fieldCall(r.s);
-  r.phase = (r.phase + (r.v/STRIDE_LEN)*dt)%1;
+  r.phase = (r.phase + (r.v/strideOf(r.id))*dt)%1;
   /* (RTR47.3) timed to the instant he reached the line within the step, not
      the step he was found past it in — so two horses home in the same frame
      are still a nose apart, as the photo will show them. `fin` is how he
@@ -8709,7 +8725,7 @@ function stepRival(r, dt){
   if (r.finishT===null && r.s>=TOTAL){
     const over = ds > 1e-6 ? clamp((r.s - TOTAL)/ds, 0, 1) : 0;
     r.finishT = raceT + (1 - over)*dt;
-    r.fin = { v: ds/Math.max(1e-6, dt), w: r.w, ph: r.phase - over*(r.v/STRIDE_LEN)*dt };
+    r.fin = { v: ds/Math.max(1e-6, dt), w: r.w, ph: r.phase - over*(r.v/strideOf(r.id))*dt };
   }
 }
 
@@ -8809,7 +8825,7 @@ function stepMe(dt){
   const t = trackAt(me.s), prog = me.s/TOTAL;
   const late = TOTAL - me.s < LATE_ZONE;
 
-  const strideRate = Math.max(0.6, me.v/STRIDE_LEN);
+  const strideRate = Math.max(0.6, me.v/strideOf(mountId));
   const prev = me.phase;
   me.phase = (me.phase + strideRate*dt)%1;
   const power = clamp(me.v/17, 0.35, 1);
@@ -9013,7 +9029,7 @@ function stepMe(dt){
   if (me.finishT===null && me.s>=TOTAL){                       // (RTR47.3) to the fraction of a frame
     const over = ds > 1e-6 ? clamp((me.s - TOTAL)/ds, 0, 1) : 0;
     me.finishT = raceT + (1 - over)*dt;
-    me.fin = { v: ds/Math.max(1e-6, dt), w: me.w, ph: me.phase - over*Math.max(0.6, me.v/STRIDE_LEN)*dt };
+    me.fin = { v: ds/Math.max(1e-6, dt), w: me.w, ph: me.phase - over*Math.max(0.6, me.v/strideOf(mountId))*dt };
     raceState='after'; afterT=0;
   }
 }
@@ -9220,7 +9236,7 @@ function updateCamera(dt){
   /* the heavy beat is the bottom of the bob — the moment she drives you
      down into the saddle */
   const bobY = -Math.cos(me.phase*Math.PI*2), bobP = Math.sin(me.phase*Math.PI*2);
-  const amp = (0.16 + 0.16*(1-me.crouch)) * clamp(me.v/7, 0, 1);
+  const amp = (0.075 + 0.16*(1-me.crouch)) * clamp(me.v/7, 0, 1);
   camera.position.set(p.x, 2.32 - me.crouch*0.30 + bobY*amp, p.z);
 
   const bank = trackAt(me.s).curv*me.v*0.14;
@@ -9489,7 +9505,7 @@ function frame(now){
     gateOpen = Math.min(1, gateOpen + dt*3.4);
     me.v = Math.min(PAR-1.2, gateT*7.4);
     me.s += me.v*dt/(1+trackAt(me.s).curv*me.w);
-    me.phase = (me.phase+(me.v/STRIDE_LEN)*dt)%1;
+    me.phase = (me.phase+(me.v/strideOf(mountId))*dt)%1;
     for (const r of rivals) r.v = Math.min(PAR-1.0, gateT*7.6);
     pinField();
     for (const r of rivals) stepRival(r,dt);
@@ -9507,7 +9523,7 @@ function frame(now){
     afterT += dt;
     me.v = Math.max(PULLUP_FLOOR, me.v - PULLUP*dt);
     me.s += me.v*dt/(1+trackAt(me.s).curv*me.w);
-    me.phase = (me.phase+(me.v/STRIDE_LEN)*dt)%1;
+    me.phase = (me.phase+(me.v/strideOf(mountId))*dt)%1;
     pinField();
     for (const r of rivals) stepRival(r,dt);
     separate(dt);
@@ -10720,7 +10736,7 @@ function replayFrame(dt){
     h.position.set(p.x, 0, p.z); h.rotation.y = yawOf(p.t);
     /* the stride follows the ground covered, so slow motion slows the legs */
     const moved = RP.prevD[k] - d; RP.prevD[k] = d;
-    if (moved > 0) RP.phase[k] = (RP.phase[k] + moved*(1 + p.t.curv*w)/STRIDE_LEN) % 1;
+    if (moved > 0) RP.phase[k] = (RP.phase[k] + moved*(1 + p.t.curv*w)/h.userData.stride) % 1;
     else if (moved < 0) RP.prevD[k] = d;
     poseHorse(h, RP.phase[k], 0.85, 0);   // a replay is always the stretch run
     if (!gone){ at.push({k, d, w, x:p.x, z:p.z, t:p.t}); if (d < leadD) leadD = d; }
@@ -11053,7 +11069,7 @@ function patrolFrame(dt){
     h.rotation.y = FX.yaw[k] ? yawOf({ hx: p.t.hx + FX.yaw[k]*p.t.rx, hz: p.t.hz + FX.yaw[k]*p.t.rz }) : yawOf(p.t);
     const prev = RP.prevS[k]; RP.prevS[k] = s*10;
     const moved = prev == null ? 0 : s - prev/10;
-    if (moved > 0) RP.phase[k] = (RP.phase[k] + (1 - 0.4*c)*moved*(1 + p.t.curv*w)/STRIDE_LEN) % 1;   // his stride breaks
+    if (moved > 0) RP.phase[k] = (RP.phase[k] + (1 - 0.4*c)*moved*(1 + p.t.curv*w)/h.userData.stride) % 1;   // his stride breaks
     poseHorse(h, RP.phase[k], 0.85, 0);
     if (c > 0 || h.userData.pn) patCheckPose(h, RP.phase[k], c);
     const a = { k, s, w, d: TOT - s, x: p.x, z: p.z, t: p.t };
@@ -11355,7 +11371,7 @@ function pfPlace(J, t){
     const d = J.nose[k] - r.v*dt;                 // his middle, this far short of the wire
     const p = loopWorld(FINISH_U - d, r.w);
     h.position.set(p.x, 0, p.z); h.rotation.set(0, yawOf(p.t), 0);
-    const ph = r.ph + r.v*dt/STRIDE_LEN;
+    const ph = r.ph + r.v*dt/h.userData.stride;
     poseHorse(h, ((ph % 1) + 1) % 1, 0.85, 0);
   });
 }
@@ -12192,7 +12208,7 @@ function paradeFrame(dt){
 
   for (const q of PV.field){
     const hx = x - q.back, hz = PARADE_W + (q.bob - 0.5)*0.5;
-    const ph = (hx/WALK_STRIDE + q.off) % 1;
+    const ph = (hx/(WALK_STRIDE*q.mesh.userData.size) + q.off) % 1;
     for (const m of [q.mesh, q.shadow]) if (m){
       m.visible = true; m.position.set(hx, 0, hz); m.rotation.y = 0; poseWalk(m, ph);
     }
