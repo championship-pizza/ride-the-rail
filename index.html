@@ -3847,7 +3847,7 @@
 /* which build this is, printed at the foot of the home page — worth having
    when the game is installed from the home screen and there is no address
    bar to tell you */
-const VERSION = 'RTR54';
+const VERSION = 'RTR55';
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 
 /* ══ the device ═════════════════════════════════════════════════════════
@@ -5729,7 +5729,7 @@ function build(mine){
     KEPT = { still:frame().concat(signs()), leaves:[L.make(mats().paint), R.make(mats().paint)], VEE }; }
   const g = new THREE.Group(), doors = []; for (const o of KEPT.still) g.add(o);
   for (let i=0;i<N;i++) for (const side of [1, -1]){ const h = new THREE.Group(), q = KEPT.leaves[side > 0 ? 0 : 1].clone(); h.position.set(FRONT + 0.14, 0, Z0 + i*PITCH + (side > 0 ? 0.13 : PITCH - 0.13)); h.add(q); h.userData.shut = side*KEPT.VEE; h.userData.open = side*P2; h.rotation.y = h.userData.shut; doors.push(h); g.add(h); }
-  { const C = KEPT.crews = KEPT.crews || {}; if (!C[mine]){ const c = new THREE.Group(); C[mine] = { c, arms:crew(c, mine) }; } KEPT.arms = C[mine].arms; g.add(C[mine].c); }
+  { const C = KEPT.crews = KEPT.crews || {}; if (!C[mine]){ const c = new THREE.Group(); C[mine] = { c, arms:crew(c, mine) }; } KEPT.arms = C[mine].arms; C[mine].c.visible = true; g.add(C[mine].c); }
   return { g, doors }; }
 /* he has the horse by a strap to the bit until the doors go; then he lets go
    and draws the arm back out of the way */
@@ -5742,7 +5742,9 @@ function swing(k){ if (!KEPT || !KEPT.arms || !gateGroup || !gateGroup.visible) 
       const d = t.clone().sub(a.J.position).normalize(); a.J.quaternion.setFromUnitVectors(HDIR, d); a.held = a.J.quaternion.clone();
       const hand = HAND.clone().multiply(a.J.scale).applyQuaternion(a.J.quaternion).add(a.J.position); aimTube(a.strap, hand.x, hand.y, hand.z, t.x, t.y, t.z); a.strap.visible = true; }
     else { a.strap.visible = false; if (a.held) a.J.quaternion.copy(a.held).slerp(_q.copy(a.q0).multiply(_back), k); } } }
-return { build, swing };
+/* the crew, near enough to see or not */
+const crowd = on => { if (KEPT && KEPT.crews) for (const k in KEPT.crews) KEPT.crews[k].c.visible = on; };
+return { build, swing, crowd };
 })();
 function buildStart(){
   if (gateGroup){ discard(gateGroup); gateGroup = null; }
@@ -5768,6 +5770,30 @@ function buildStart(){
   gateGroup.add(line);
   gateGroup.userData.mats = [line.material];
   scene.add(gateGroup);
+}
+
+/* (RTR55) The gate stands until the last horse is away and no picture on the
+   screen has it, or its shadow, in view: your own eyes, the two windows and
+   the infield board where you can see that. Then it is towed off for good. It
+   has to be gone before the field comes round again, for in a mile or more
+   they run through that very spot, so well before then it goes regardless. */
+const GATE_BACK = 330;             // metres short of a full lap by which it must be off the track
+const _gb = new THREE.Box3(), _gf = new THREE.Frustum(), _gm = new THREE.Matrix4(), _gv = new THREE.Vector3();
+function gateAway(){
+  if (!gateGroup || !gateGroup.visible || raceState === 'load' || raceState === 'parade') return;
+  let last = me.s, first = me.s;
+  for (const r of rivals){ last = Math.min(last, r.s); first = Math.max(first, r.s); }
+  if (first > C - GATE_BACK){ gateGroup.visible = false; return; }
+  if (last < 8) return;
+  gateGroup.updateWorldMatrix(true, false); _gb.makeEmpty();
+  for (const x of [-1.8, 4.0]) for (const y of [0, 5.2]) for (const z of [-0.8, 17.4]){
+    _gb.expandByPoint(_gv.set(x, y, z).applyMatrix4(gateGroup.matrixWorld));
+    _gb.expandByPoint(_gv.set(_gv.x - SUN_OFF.x/SUN_OFF.y*y, 0, _gv.z - SUN_OFF.z/SUN_OFF.y*y)); }
+  GATE.crowd(last < 160);                      // the men are a pixel or two by now
+  const live = [camera, drone, rail];           // the windows count even while they are put away: they can come back
+  if (tvSeen(live)) live.push(TV.cam);
+  for (const c of live){ c.updateMatrixWorld(); _gf.setFromProjectionMatrix(_gm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); if (_gf.intersectsBox(_gb)) return; }
+  gateGroup.visible = false;
 }
 
 /* ══ fewer draw calls ═══════════════════════════════════════════════════
@@ -6644,12 +6670,6 @@ const REIN_F = 0.28, REIN_Z = 0.160, REIN_UP = 0.014;
    under it, and the jacket over it — cut long enough at the back to blouse
    over his hips the way a silk does, with the white of the breeches showing
    behind it. */
-const J_SEAT = [
-  {x:-0.19, y:1.852, z:0, w:0.07, d:0.045},
-  {x:-0.15, y:1.872, z:0, w:0.128, d:0.088},
-  {x:-0.075, y:1.884, z:0, w:0.142, d:0.104},
-  {x:0.03, y:1.888, z:0, w:0.126, d:0.094}
-];
 const J_SPINE = [
   {x:-0.088, y:1.894, z:0, w:0.134, d:0.1},
   {x:0.01, y:1.908, z:0, w:0.132, d:0.101},
@@ -7255,6 +7275,58 @@ const reinTube = m => new THREE.Mesh(
 const LG = { hip:[-0.060-JX, 1.872-JY], foot:[0.200-JX, 1.378-JY], a:0.412, b:0.384 }, AR = { sh:[0.362-JX, 1.974-JY], a:0.295, b:0.285 };
 /* two bones from root to end, bent to the side `sg`: returns both angles */
 function bend2(rx, ry, ex, ey, a, b, sg){ const dx = ex-rx, dy = ey-ry, D = Math.min(a+b-0.002, Math.max(0.05, Math.hypot(dx, dy))), th = Math.atan2(dy, dx), A = Math.acos(Math.max(-1, Math.min(1, (a*a+D*D-b*b)/(2*a*D)))); const p = th+sg*A, kx = rx+Math.cos(p)*a, ky = ry+Math.sin(p)*a, ux = Math.cos(th)*D+rx, uy = Math.sin(th)*D+ry; return [p, Math.atan2(uy-ky, ux-kx), kx, ky, ux, uy]; }
+/* ══ (RTR55) the rider's seat ════════════════════════════════════════════════
+   The back of him, sculpted: two rounded halves with the cleft between, each
+   running into the top of its thigh over a fold, and the breeches drawn up to
+   a waistband with the silks tucked in. Made as one smooth skin round a few
+   soft shapes, once crouched to race and once sitting down in the saddle.
+   Shared by every rider. */
+const SEAT = (() => {
+const M_SEAT = mat(0xe3ded2, 0.84); M_SEAT.vertexColors = true;
+const cl = (v, a, b) => Math.max(a, Math.min(b, v)), smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0)/k; return Math.min(a, b) - h*h*k*0.25; };
+const egg = (x, y, z, a, b, c) => { const p = Math.hypot(x/a, y/b, z/c), q = Math.hypot(x/a/a, y/b/b, z/c/c); return q < 1e-6 ? -Math.min(a, b, c) : p*(p - 1)/q; };
+/* how far a point is outside him, in the horse's frame as J_SPINE is; `th` is
+   the way his thigh lies, `sat` 1 when his weight is on the saddle */
+function skin(x, y, z, th, sat){
+  const s = Math.abs(z), c = Math.cos(th), n = Math.sin(th);
+  /* the hips up to the waistband, along the back */
+  const bx = x + 0.088, by = y - 1.893, u = bx*0.990 + by*0.143, v = by*0.990 - bx*0.143, w = Math.hypot(z/0.139, v/0.107);
+  let d = Math.max((w - 1)*0.107, u - 0.112, -0.020 - u);
+  /* half a seat: fullest low and behind, flattened where he sits on it */
+  const half = q => egg((x + 0.098)*0.985 + (y - 1.870)*0.17, (y - 1.870)*0.985 - (x + 0.098)*0.17, q, 0.102, 0.095, 0.083 + 0.006*sat);
+  /* the cloth is stretched across the cleft, so it shows as a groove and no more */
+  d = smin(d, smin(half(s - 0.064 - 0.008*sat), half(s + 0.064 + 0.008*sat), 0.052), 0.085);
+  /* the top of the thigh, from the hip out along the leg */
+  const px = x + 0.060, py = y - 1.872, t = cl(px*c + py*n, 0, 0.145), k = t/0.145, r = 0.092 - 0.019*k*k, ax = px - c*t, ay = py - n*t, az = s - 0.078 - 0.106*k*0.72;
+  d = smin(d, Math.hypot(ax, ay, az) - r, 0.040);
+  /* cloth pulled into the bend of the hip */
+  const q = px*c + py*n, e = Math.exp(-Math.pow((q - 0.075)/0.055, 2));
+  d += 0.0022*e*Math.sin((q*0.9 + (py*c - px*n)*0.55)*165);
+  return d;
+}
+/* surface nets: a vertex in each cell the skin passes through */
+function sculpt(th, sat){
+  const h = LITE ? 0.021 : 0.0125, lo = [-0.245, 1.700, -0.300], N = [Math.ceil(0.42/h), Math.ceil(0.36/h), Math.ceil(0.60/h)], id = (i, j, k) => i + N[0]*(j + N[1]*k), F = new Float32Array(N[0]*N[1]*N[2]), at = new Int32Array(F.length).fill(-1);
+  const f = (x, y, z) => skin(x, y, z, th, sat), pos = [], nor = [], col = [], ix = [];
+  for (let k=0;k<N[2];k++) for (let j=0;j<N[1];j++) for (let i=0;i<N[0];i++) F[id(i,j,k)] = f(lo[0] + i*h, lo[1] + j*h, lo[2] + k*h);
+  for (let k=0;k<N[2]-1;k++) for (let j=0;j<N[1]-1;j++) for (let i=0;i<N[0]-1;i++){
+    let m = 0; const v = []; for (let q=0;q<8;q++){ const a = F[id(i + (q&1), j + (q>>1&1), k + (q>>2))]; v.push(a); if (a < 0) m++; } if (!m || m === 8) continue;
+    let x = 0, y = 0, z = 0, c = 0; for (let a=0;a<8;a++) for (const b of [1, 2, 4]) if (!(a & b)){ const p = v[a], q = v[a|b]; if ((p < 0) === (q < 0)) continue; const t = p/(p - q); x += (a&1) + (b === 1 ? t : 0); y += (a>>1&1) + (b === 2 ? t : 0); z += (a>>2) + (b === 4 ? t : 0); c++; }
+    x = lo[0] + (i + x/c)*h; y = lo[1] + (j + y/c)*h; z = lo[2] + (k + z/c)*h; const e = 0.003; let nx, ny, nz;
+    for (let r=0;r<2;r++){ nx = f(x+e, y, z) - f(x-e, y, z); ny = f(x, y+e, z) - f(x, y-e, z); nz = f(x, y, z+e) - f(x, y, z-e); const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; const d = f(x, y, z); x -= nx*d; y -= ny*d; z -= nz*d; }
+    /* folds hold a little shade: how much room there is just off the cloth */
+    const o = 0.030, open = cl(f(x + nx*o, y + ny*o, z + nz*o)/o, 0, 1), s = 0.66 + 0.34*open;
+    at[id(i,j,k)] = pos.length/3; pos.push(x - JX, y - JY, z); nor.push(nx, ny, nz); col.push(s, s*0.985, s*0.955); }
+  const face = (a, b, c, d, flip) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) ix.push(a, c, b, a, d, c); else ix.push(a, b, c, a, c, d); };
+  for (let k=1;k<N[2]-1;k++) for (let j=1;j<N[1]-1;j++) for (let i=1;i<N[0]-1;i++){ const a = F[id(i,j,k)] < 0;
+    if (a !== F[id(i+1,j,k)] < 0) face(at[id(i,j-1,k-1)], at[id(i,j,k-1)], at[id(i,j,k)], at[id(i,j-1,k)], !a);
+    if (a !== F[id(i,j+1,k)] < 0) face(at[id(i-1,j,k-1)], at[id(i-1,j,k)], at[id(i,j,k)], at[id(i,j,k-1)], !a);
+    if (a !== F[id(i,j,k+1)] < 0) face(at[id(i-1,j-1,k)], at[id(i,j-1,k)], at[id(i,j,k)], at[id(i-1,j,k)], !a); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); return g; }
+/* the pair: [racing, sitting]. The angles are his thigh's against his back in each */
+return () => [[-0.35, 0], [-0.86, 1]].map(([th, sat]) => { const o = new THREE.Mesh(cachedGeo('seat' + sat, () => sculpt(th, sat)), M_SEAT); o.visible = !sat; return o; });
+})();
+
 function makeJockey(mBody, mSleeve, mCap, seed){
   const R = LITE ? 7 : 9, RH = LITE ? 9 : 12;
   const g = new THREE.Group();                 // at the hip
@@ -7283,7 +7355,7 @@ function makeJockey(mBody, mSleeve, mCap, seed){
 
   /* the seat, and the flat back over it. The safety vest is a thin shell
      between them, so the silks sit on a body rather than on nothing. */
-  add(lean, J_SEAT, M_BREECH, R, 4);
+  const seats = SEAT(); lean.add(...seats);          // (RTR55) one to race in, one to sit on
   lean.add(silkMesh(rel(J_SPINE), mBody, LITE ? R + 1 : 24, 5, undefined, 'body'));   // (RTR39) with texture coordinates
   /* (RTR25) The head, on its own joint at the top of the neck so it can be
      carried level whatever his back is doing, and everything on it — the
@@ -7327,7 +7399,7 @@ function makeJockey(mBody, mSleeve, mCap, seed){
   /* the reins, one to each bit ring, re-aimed every frame */
   const reins = [reinTube(M_BRIDLE), reinTube(M_BRIDLE), reinTube(M_BRIDLE), reinTube(M_BRIDLE)];
 
-  g.userData.lean = lean; g.userData.arms = arms; g.userData.crop = crop; g.userData.hd = hd; g.userData.fores = fores; g.userData.thighs = thighs; g.userData.shins = shins;
+  g.userData.lean = lean; g.userData.seats = seats; g.userData.arms = arms; g.userData.crop = crop; g.userData.hd = hd; g.userData.fores = fores; g.userData.thighs = thighs; g.userData.shins = shins;
   g.position.set(JX, JY, 0);
   return { jock: g, reins };
 }
@@ -7898,6 +7970,7 @@ function poseRider(u, w, drive, crop, sit, kk, go){
   d.lean.position.set(eff ? 0.05*eff*at16(10.2) : 0, (eff ? 0.035*eff*at16(4.6) : 0) - SIT_HIP*st, 0);
   const lean = -0.045*push*eff + 0.07*(1-hard) + 0.10*Math.max(0, -dr) - 0.028*beat*(0.45 + 0.85*hard) + SIT_LEAN*st;
   d.lean.rotation.z = lean;
+  d.seats[0].visible = st < 0.5; d.seats[1].visible = st >= 0.5;
   /* (RTR25) his head stays up and looking where he's going: it gives back
      most of the lean, sat up or down over her, and keeps his own carriage */
   if (d.hd){ d.hd.rotation.z = d.hd.userData.tilt - HEAD_KEEP*lean; d.hd.rotation.y = d.hd.userData.yaw;
@@ -10076,14 +10149,6 @@ function frame(now){
   const swing = 1 - Math.pow(1 - gateOpen, 3);
   for (const d of gateDoors) d.rotation.y = d.userData.shut + (d.userData.open - d.userData.shut)*swing;
   GATE.swing(swing);
-  /* Off it goes once the last of them is clear. Over a mile the gate stands
-     on the winning line, so leaving it there means running through it twice. */
-  if (gateGroup && gateGroup.visible && raceState !== 'load'){
-    let last = me.s;
-    for (const r of rivals) if (r.s < last) last = r.s;
-    if (last > 26) gateGroup.visible = false;
-  }
-
   if (raceState!=='down') updateCamera(dt);
   updateMeshes(dt);
   recFrame(dt);                               // the last two furlongs are kept for the replay
@@ -10173,6 +10238,7 @@ function frame(now){
       `to go    ${((TOTAL-me.s)/FURLONG).toFixed(2)} f`;
   }
   tvDirect(dt);                               // (RTR40) the infield screen's cameraman
+  gateAway();                                 // (RTR55) the gate goes when nobody is looking
   renderAll();
 }
 
