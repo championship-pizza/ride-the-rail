@@ -3847,7 +3847,7 @@
 /* which build this is, printed at the foot of the home page — worth having
    when the game is installed from the home screen and there is no address
    bar to tell you */
-const VERSION = 'RTR61';
+const VERSION = 'RTR62';
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 
 /* ══ the device ═════════════════════════════════════════════════════════
@@ -7770,7 +7770,7 @@ function buildGait(LEGS, trunkPose, STRIDE_UNITS, curves, femA, femB){
     const base = k => { const t = trunkPose(k), B = BONE_AT.body, V = BONE_AT.pelvis; let p = P[0].slice();
       if (!L.fore){ const r = rot2(p[0]-V[0], p[1]-V[1], t.loin); p = [V[0]+r[0], V[1]+r[1]]; }
       const r = rot2(p[0]-B[0], p[1]-B[1], t.pitch); return [B[0]+r[0], B[1]+r[1]+t.lift, t.pitch + (L.fore ? 0 : t.loin)]; };
-    const upper = k => L.fore ? ang(0) + 0.26*(up(k+0.4)-0.12) : (27 + femA*wave(k, L.on-1.2) + femB*wave(2*k, 2*L.on))*D2R;
+    const upper = k => L.fore ? ang(0) + 0.26*(up(k+0.4)-0.12) : (27 + femA*wave(k, L.on-1.2) + femB*wave(2*k, 2*L.on))*D2R + pairWait(L, k);
     const raw = k => { const b = base(k), a0 = upper(k), J = dirv(a0, len(0)); let p = [b[0]+J[0], b[1]+J[1]]; const j = p.slice();
       const v1 = dirv(up(k), len(1)), v2 = dirv(can(k), len(2)), v3 = dirv(pas(k), len(3)); return { b, a0, j, f:[p[0]+v1[0]+v2[0], p[1]+v1[1]+v2[1]], c:[p[0]+v1[0]+v2[0]+v3[0], p[1]+v1[1]+v2[1]+v3[1]] }; };
     let xc = 0; for (let i=0;i<=8;i++) xc += raw(L.on+(L.off-L.on)*i/8).c[0]/9; if (!L.fore) xc -= 0.16;
@@ -7809,8 +7809,13 @@ const walkTrunk = k => { const w = k/16*TAU; return { lift:-0.012+0.012*Math.sin
 const WALK_ON = [0.25, 0.75, 0.00, 0.50];               // the parade's footfalls, in LEGS order
 const WALK_LEGS = LEGS.map((L, i) => ({ n:L.n, fore:L.fore, on:WALK_ON[i]*16, off:WALK_ON[i]*16+9.9 }));
 const mean = a => a.reduce((s, v) => s+v, 0)/a.length, about = (a, q) => { const m = mean(a); return a.map(v => m+(v-m)*q); };
-const GAITS = WAYS.map(W => { const trunk = k => { const t = trunkPose(k), b0 = -0.09; return { lift: -0.072+(t.lift-(-0.072))*W.l, pitch: t.pitch*W.p, loin: t.loin, neck1: b0+W.n+(t.neck1-b0)*W.m, neck2: t.neck2+W.n*0.4, head: t.head }; };
-  return { trunk, G: buildGait(LEGS, trunk, W.u, L => { const T = TRACE[L.c]; return [loopCurve(about(T.up, W.r)), loopCurve(about(T.can, W.f)), loopCurve(T.pas)]; }, 20, 5) }; });
+const HIND_PAIR = [[1.5,2.2,10],[1.5,2.2,14],[1.5,2.2,20],[1.2,1.6,0],[1.8,2.4,18],[1.8,2.4,24],[1.2,2,2],[1.5,2.2,6]];      // for each way of going: how many stills sooner the second hind foot comes, and how far ahead it waits
+const pairLegs = i => LEGS.map(L => L.c === 'hindSecond' ? Object.assign({}, L, { on:L.on-HIND_PAIR[i][0], off:L.off-HIND_PAIR[i][0], pair:HIND_PAIR[i] }) : L);
+/* the second hind leg's stills, read early: all of them by the same amount, and in the air a little more, so it comes forward with its partner and waits */
+const pairUp = (L, f) => !L.pair ? f : k => { const u = (((k-L.off)%16)+16)%16, air = 16-(L.off-L.on), s = u < air ? u/air : 0, b = Math.sin(Math.PI*Math.min(1, s)); return f(k + L.pair[0] + L.pair[1]*b*b); };
+const pairWait = (L, k) => { if (!L.pair) return 0; const u = (((k-L.on+2.1+8)%16)+16)%16-8; return L.pair[2]*Math.exp(-u*u/3.6)*D2R; };      // the thigh carried further under her while it waits
+const GAITS = WAYS.map((W, wi) => { const trunk = k => { const t = trunkPose(k), b0 = -0.09; return { lift: -0.072+(t.lift-(-0.072))*W.l, pitch: t.pitch*W.p, loin: t.loin, neck1: b0+W.n+(t.neck1-b0)*W.m, neck2: t.neck2+W.n*0.4, head: t.head }; };
+  return { trunk, G: buildGait(pairLegs(wi), trunk, W.u, L => { const T = TRACE[L.c]; return [loopCurve(about(T.up, W.r)), loopCurve(about(T.can, W.f)), loopCurve(T.pas)].map((f, i) => { const g = pairUp(L, f); return L.pair && !i ? k => g(k)+0.9*pairWait(L, k) : g; }); }, 20, 5) }; });
 const WALK = buildGait(WALK_LEGS, walkTrunk, 1.9, L => { const T = WALK_CURVE[L.fore ? 'fore' : 'hind'], f = a => { const c = loopCurve(a); return k => c(k-L.on); }; return [f(T.up), f(T.can), f(T.pas)]; }, 12, 0);
 /* the game's phase and the stills share their zero: the leading foreleg landing */
 const PHASE0 = 0.016;
@@ -7845,11 +7850,27 @@ function slimNeck(P, N){
     const X = (D*u-C*v)/det, Y = (A*v-B*u)/det, L = Math.hypot(X, Y, n2) || 1; N[i] = X/L; N[i+1] = Y/L; N[i+2] = n2/L; P[i] = a[0]; P[i+1] = a[1]; P[i+2] = a[2]; }
 }
 let BASE = null; const COAT_GEO = new Map();
+/* The rump, rounded from the sculpt. Each row is [x, how far the top line
+   moves]: up a little over the hips, then down in one curve to the tail, where
+   it used to run flat to a square corner. The point of the buttock fills out behind. */
+const RUMP = [[-0.26,0],[-0.34,0.010],[-0.44,0.019],[-0.54,0.013],[-0.64,-0.003],[-0.74,-0.027],[-0.84,-0.060],[-0.92,-0.085],[-1.00,-0.104],[-1.08,-0.112]];
+/* and the outline from the tail down to the thigh, as [y, how far it moves back or forward] */
+const SEAT = [[1.64,0.024],[1.54,0.022],[1.47,0.026],[1.42,0.014],[1.37,-0.010],[1.31,-0.038],[1.25,-0.034],[1.17,-0.012],[1.09,0]];
+const rumpAt = (T, x) => { const n = T.length-1; if (x >= T[0][0]) return T[0][1]; if (x <= T[n][0]) return T[n][1]; let i = 0; while (T[i+1][0] > x) i++;
+  const m = j => j <= 0 || j >= n ? 0 : (T[j+1][1]-T[j-1][1])/(T[j+1][0]-T[j-1][0]), w = T[i+1][0]-T[i][0], t = (x-T[i][0])/w, t2 = t*t, t3 = t2*t;
+  return (2*t3-3*t2+1)*T[i][1] + (t3-2*t2+t)*w*m(i) + (3*t2-2*t3)*T[i+1][1] + (t3-t2)*w*m(i+1); };
+const rumpPt = (x, y, z) => { const v = y + rumpAt(RUMP, x)*smooth01((y-1.16)/0.54); return [x + rumpAt(SEAT, v)*smooth01((-0.66-x)/0.32) + 0.021*Math.exp(-z*z/0.0016-(v-1.445)*(v-1.445)/0.0022)*smooth01((-0.86-x)/0.08), v]; };      // the last term takes the knob off under the tail
+function roundRump(P, N){
+  const e = 0.002;
+  for (let i=0;i<P.length;i+=3){ const x = P[i], y = P[i+1]; if (x > -0.26 || y < 1.05) continue;
+    const a = rumpPt(x, y, P[i+2]), b = rumpPt(x+e, y, P[i+2]), c = rumpPt(x, y+e, P[i+2]), A = (b[0]-a[0])/e, B = (c[0]-a[0])/e, C = (b[1]-a[1])/e, D = (c[1]-a[1])/e, det = A*D-B*C;
+    const X = (D*N[i]-C*N[i+1])/det, Y = (A*N[i+1]-B*N[i])/det, Z = N[i+2], L = Math.hypot(X, Y, Z) || 1; N[i] = X/L; N[i+1] = Y/L; N[i+2] = Z/L; P[i] = a[0]; P[i+1] = a[1]; }
+}
 function skinBase(){
   if (BASE) return BASE;
   const D = HORSE_DATA, p = unb64(D.p, Int16Array), n = unb64(D.nr, Int8Array), P = new Float32Array(p.length), N = new Float32Array(n.length);
   for (let i=0;i<p.length;i++){ P[i] = p[i]/12000; N[i] = n[i]/127; }
-  slimNeck(P, N);
+  slimNeck(P, N); roundRump(P, N);
   return BASE = { P, ao: unb64(D.ao, Uint8Array), pos: new THREE.BufferAttribute(P, 3), nor: new THREE.BufferAttribute(N, 3),
     si: new THREE.Uint16BufferAttribute(unb64(D.bi, Uint8Array), 4), sw: new THREE.BufferAttribute(unb64(D.bw, Uint8Array), 4, true),
     ix: D.ix.map(s => new THREE.BufferAttribute(unb64(s, Uint16Array), 1)) };
@@ -7884,7 +7905,32 @@ function furHook(s){
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular *= mix(1., smoothstep(-.75, .1, dot(normal, (viewMatrix*vec4(0., 1., 0., 0.)).xyz)), 1.-smoothstep(-.55, -.35, vB.x));')   // no grass shining on the underside of the quarters
     .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'float rim = pow(1.-saturate(dot(normal, normalize(vViewPosition))), 3.2); outgoingLight += diffuseColor.rgb*rim*.35*saturate(normal.y*.5+.62);\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');
 }
-const furry = skinning => { const m = new THREE.MeshStandardMaterial({ color:0xffffff, vertexColors:true, roughness:0.52, metalness:0, skinning:!!skinning }); m.onBeforeCompile = furHook; return m; };
+/* The muscle of the quarters. Grooves and veins drawn on the sculpt's own side
+   view as three-piece lines of [x, y] points, then width and depth in metres.
+   They tilt the surface so the light finds them, and `uTone` says how far they
+   stand out at this moment of the stride. */
+const MUSCLE = [
+  [[-0.40,1.60],[-0.56,1.45],[-0.63,1.28],[-0.60,1.12], 0.031, 0.0095],      // behind the hip, down to the stifle
+  [[-0.76,1.62],[-0.86,1.46],[-0.85,1.28],[-0.74,1.12], 0.028, 0.0062],      // the hamstrings' own edge
+  [[-0.24,1.55],[-0.32,1.42],[-0.41,1.30],[-0.45,1.18], 0.028, 0.0075],      // the front of the thigh, below the point of the hip
+  [[-0.52,1.62],[-0.68,1.54],[-0.76,1.43],[-0.75,1.30], 0.009, -0.0022],     // veins
+  [[-0.68,1.54],[-0.70,1.46],[-0.68,1.37],[-0.70,1.27], 0.008, -0.0018]
+];
+const MUSCLE_GLSL = (() => { const f = v => v.toFixed(4), v2 = p => `vec2(${f(p[0])},${f(p[1])})`;
+  return `uniform float uTone;
+vec2 msSeg(vec2 q, vec2 p, vec2 a, vec2 b, float s){ vec2 e = b-a; float t = clamp(dot(p-a, e)/dot(e, e), 0., 1.), D = length(p-a-e*t); return D < q.x ? vec2(D, s+t/3.) : q; }
+float muscle(vec3 b){ vec2 p = b.xy, q; float h = 0.;
+${MUSCLE.map(g => `q = vec2(9., 0.); ${[0,1,2].map(i => `q = msSeg(q, p, ${v2(g[i])}, ${v2(g[i+1])}, ${f(i/3)});`).join(' ')} h -= ${f(g[5])}*(exp(-q.x*q.x/${(g[4]*g[4]).toFixed(7)})${g[5] > 0 ? ` - .35*exp(-q.x*q.x/${(g[4]*g[4]*9).toFixed(7)})` : ''})*smoothstep(0., .22, q.y)*(1.-smoothstep(.70, 1., q.y));`).join('\n')}
+return h*smoothstep(.05, .13, abs(b.z)); }
+`; })();
+function quartersHook(s){
+  furHook(s); s.uniforms.uTone = this.userData.tone;
+  s.fragmentShader = s.fragmentShader.replace('void main() {', MUSCLE_GLSL+'void main() {')
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat msH = 0.; if (vB.x < -.15 && vB.y > 1.05){ msH = muscle(vB)*uTone*(1.-smoothstep(.010, .030, length(fwidth(vB)))); }\n{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), msA = cross(sy, normal), msB = cross(normal, sx); float dt = dot(sx, msA); normal = normalize(abs(dt)*normal - sign(dt)*(dFdx(msH)*msA + dFdy(msH)*msB)); }')
+    .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'outgoingLight *= 1.-clamp(-msH*26., -.04, .30);\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');
+}
+
+const furry = skinning => { const m = new THREE.MeshStandardMaterial({ color:0xffffff, vertexColors:true, roughness:0.52, metalness:0, skinning:!!skinning }); m.onBeforeCompile = furHook; if (skinning){ m.userData.tone = { value:0.12 }; m.onBeforeCompile = quartersHook; } return m; };
 
 /* ── hair ───────────────────────────────────────────────────────────────
    Every lock is a narrow ribbon hanging in the air behind its root, and the
@@ -7900,6 +7946,7 @@ vec3 hDir(float q){
   if (hD.y < 1.5){
     float lag = uW - 2.6*q - t*.7 + jj*.5, lift = .04 + .20*sin(lag-1.9) + .07*sin(uT*9. + j*TAU - q*3.);
     fly = vec3(t > 1. ? -1. : -.62, (t > 1. ? .15 : .22) + lift*(.25+q) - (t > 1. ? .85 : mix(1.95, 1.05, hD.w))*q + jj*.42, hC.w*(1.05 - mix(.55, .45, hD.w)*q) + .05*sin(uT*7. + j*9. - q*4.));
+    if (t < 1.01){ float up = pow(.5 + .5*cos(uW - 2.2 - q*.9 - t*.5 + jj*.6), 1.8)*mix(0.72, 0.3, hD.w)*(.45 + .75*j); fly = mix(fly, vec3(-.75 + jj*1.6, .85, hC.w*.35 + jj*.9), clamp(up, 0., .95)); }      // once a stride the mane lifts off the crest as she gathers
     fly.y += hD.w*(.06 + .62*q); fly.z *= 1. - .25*hD.w;            // from the saddle: clear of the broad neck
     hang = normalize(mix(vec3(t > 1. ? .9 : -.12, .10, hC.w*1.0), vec3(-.10 + jj*.10 + .03*sin(uT*1.3 + j*TAU), -1., hC.w*.40), smoothstep(0., .40, q)));
   } else {
@@ -7911,7 +7958,7 @@ vec3 hDir(float q){
   return normalize(mix(normalize(hang), normalize(fly), uWind));
 }
 void hairAt(out vec3 P, out vec3 N){
-  vec3 r = position; P = r; N = vec3(0., 1., 0.); if (hD.y > 1.5) r += vec3(-.565 - cos(uTilt)*.27*hD.z, .112 + sin(uTilt)*.27*hD.z - .05*hD.z*hD.z, 0.);
+  vec3 r = position; P = r; N = vec3(0., 1., 0.); if (hD.y > 1.5) r += vec3(-.565 - cos(uTilt)*.27*hD.z, .034 + sin(uTilt)*.27*hD.z - .05*hD.z*hD.z, 0.);
   int b = int(hA.x + .5); mat4 M = b == 0 ? uB[0] : b == 1 ? uB[1] : b == 2 ? uB[2] : uB[3];
   P = (M*vec4(r, 1.)).xyz; vec3 d = vec3(-1., 0., 0.);
   for (int s = 0; s < 10; s++){ d = hDir(float(s)/uSegs); if (float(s) >= hA.y - .5) break; P += d*hA.w/uSegs; }
@@ -7979,7 +8026,7 @@ function make(coatIdx, silkIdx, rider, cloth){
   const skin = new THREE.SkinnedMesh(coatGeos(coat)[0], mHide); g.add(skin); skin.bind(new THREE.Skeleton(bones));
   /* the bones go to the graphics card once a pose, not once for every picture drawn of it */
   { const sk = skin.skeleton, up = sk.update; u.dirty = true; sk.update = function(){ if (u.dirty || !this.boneTexture){ u.dirty = false; up.call(this); } }; }
-  u.skin = skin; u.by = by; u.coat = coat; u.way = wayOf(coatIdx); u.size = sizeOf(coatIdx); u.stride = strideOf(coatIdx); g.scale.setScalar(u.size);
+  u.skin = skin; u.tone = mHide.userData.tone; u.by = by; u.coat = coat; u.way = wayOf(coatIdx); u.size = sizeOf(coatIdx); u.stride = strideOf(coatIdx); g.scale.setScalar(u.size);
 
   u.hooves = LEGS.map(L => { const piv = new THREE.Group(), P0 = L.fore ? BONE_AT.fpasR : BONE_AT.hpasR, K = L.fore ? CORONET.fore : CORONET.hind, y0 = -K[1]; piv.position.set(K[0]-P0[0], K[1]-P0[1], (L.n === 'R' ? 1 : -1)*(L.fore ? 0.139 : 0.145)); piv.scale.set(0.92, 1, 0.92);
     piv.add(new THREE.Mesh(cachedGeo('hoof48', () => skinGeo([hoofRing(-0.006, 0.020, 0.016, 0.034, 0.033, 0.034), hoofRing(0, 0.004, 0.018, 0.0425, 0.041, 0.0415), hoofRing(0.012, y0+0.034, 0.008, 0.055, 0.046, 0.050), hoofRing(0.020, y0+0.002, 0, 0.066, 0.050, 0.057)])), M_HOOF));
@@ -8038,8 +8085,10 @@ function gallop(h, phase, drive, crop, go){
   /* the rider goes with her back, a little less than she does */
   u.jock.position.y = JY+t.lift*0.80+0.012; u.jock.rotation.z = t.pitch*0.45;
   poseRider(u, w, drive, crop, 0, k, amp);
+  u.tone.value = 0.12+amp*0.88*Math.pow(0.5+0.5*Math.cos((k-6.3)/16*TAU), 1.4);      // the quarters stand out as the legs gather, and smooth away as she stretches
 }
 function walk(h, phase){
+  h.userData.tone.value = 0.12;
   const u = h.userData, k = ((phase%1)+1)%1*16, w = k/16*TAU, t = setBones(u, WALK, walkTrunk, k, 1);
   follow(u, w, 0.10, -0.72+0.04*Math.sin(w)); u.jock.position.y = JY-SIT_DROP+t.lift*0.6+0.012; u.jock.rotation.z = 0; poseRider(u, w, 0, 0, 1);
 }
@@ -8179,11 +8228,11 @@ function poseRider(u, w, drive, crop, sit, kk, go){
      that simply followed it would end up inside her. */
   let tx = HAND_CRUISE[0] + (HAND_DRIVE[0]-HAND_CRUISE[0])*hard
                             + (HAND_HOLD[0] -HAND_CRUISE[0])*soft
-                            + 0.020*beat*(0.30 + 1.0*hard);
+                            + (eff ? 0 : 0.020*beat*(0.30 + 1.0*hard));
   let ty = HAND_CRUISE[1] + (HAND_DRIVE[1]-HAND_CRUISE[1])*hard
                             + (HAND_HOLD[1] -HAND_CRUISE[1])*soft
                             + 0.008*beat*(0.30 + 1.0*hard);
-  tx += 0.05*push*eff; ty -= 0.02*push*eff;
+  if (eff){ const q = at16(14.4)*(go === undefined ? 1 : go); tx += -0.05 - 0.04*hard + (0.11 + 0.009999999999999995*hard)*q; ty += 0 - 0.03*q; }      // his hands go out and back with her head
   if (st){ tx += (HAND_SIT[0] - tx)*st; ty += (HAND_SIT[1] - SIT_DROP*st - ty)*st; }
   const LP = d.lean.position, cl = Math.cos(lean), sl = Math.sin(lean), at = q => [q[0]*cl-q[1]*sl+LP.x, q[0]*sl+q[1]*cl+LP.y];
   const HP = at(LG.hip), SH = at(AR.sh), hnd = [];
