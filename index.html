@@ -3847,7 +3847,7 @@
 /* which build this is, printed at the foot of the home page — worth having
    when the game is installed from the home screen and there is no address
    bar to tell you */
-const VERSION = 'RTR57';
+const VERSION = 'RTR58';
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 
 /* ══ the device ═════════════════════════════════════════════════════════
@@ -5903,7 +5903,7 @@ function compactScenery(skip){
    and every race used to leave nine horses and a starting gate behind: a
    leak a desktop never notices and a phone eventually dies of. */
 function discard(obj){
-  if (!obj) return;
+  if (!obj) return; FIELD.delete(obj);
   if (obj.parent) obj.parent.remove(obj);
   obj.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); });   // (RTR48) shared shapes stay
   for (const m of obj.userData.mats || []){
@@ -6832,7 +6832,7 @@ function look(seed, calm){
   if (f.style === 3){ f.beard = 0; f.jawW = Math.min(f.jawW, 0.95); f.lip *= 1.08; f.brow *= 0.6; f.browT *= 0.8; f.chinF = Math.min(f.chinF, 1); }   // hair tied back
   Object.assign(f, FACE_SET[seed] || {});
   /* what his face is doing: one look for the race, an easier one for the parade */
-  const e = Object.assign({ gap:0, up:0, cu:0, cuA:0, wide:1, teeth:1, sq:0.1, bi:0, bo:0, boA:0, gx:0, gy:0, cheekUp:0, press:0 }, calm ? f.calm : f.race || MOODS[(seed >>> 5) % MOODS.length]);
+  const e = Object.assign({ gap:0, up:0, cu:0, cuA:0, wide:1, teeth:1, sq:0.1, bi:0, bo:0, boA:0, gx:0, gy:0, cheekUp:0, press:0 }, lookFor(f, calm|0, seed));
   Object.assign(f, e); f.mouthW *= e.wide; f.lip *= 1 - 0.38*e.press; f.smile = Math.max(0, e.cu)/4 + e.gap/14;
   return f;
 }
@@ -6955,7 +6955,7 @@ const COLZ = LITE ? [0,6,12,18,25,32,39,46,55,66] : [0,3.2,6.4,9.4,12.6,16,19.2,
 const COLA = LITE ? [1.57,1.95,2.4,3.1416] : [1.52,1.72,1.95,2.2,2.5,2.8,3.1416];
 const ROWS = LITE ? [58,34,24,16,9,5,0,-4.5,-10,-20,-30,-37,-42,-46.5,-50,-55,-61,-65.5,-70,-75,-80,-87,-95,-104,-112,-118]
   : [58,44,34,28,23,19,15.5,12.5,9.5,7.4,5.4,3.6,1.6,-0.6,-2.6,-4.4,-6.4,-9,-13,-18,-23,-27.5,-31.5,-35,-38,-40.5,-43,-45,-47,-49,-51,-53.5,-57,-60,-62.5,-65,-67.2,-69,-70,-71,-73,-75.5,-78.5,-82,-86,-90,-95,-100,-105,-110,-114,-118];
-const rowsOf = v => { const n = 3 + Math.ceil(v.gap/(LITE ? 2.6 : 1.3)), m = []; for (let i=1;i<=n;i++) m.push(mix(-67.6, -72.2 - v.gap, i/(n + 1)));
+const rowsOf = v => { const n = LITE ? 8 : 14, m = []; for (let i=1;i<=n;i++) m.push(mix(-67.6, -72.2 - v.gap, i/(n + 1)));
   return ROWS.filter(y => y > -67.5).concat(m, ROWS.filter(y => y < -72.5).map(y => y - v.gap)); };
 /* a grid of points with painting coordinates, wound to face outward */
 function pushGrid(B, rows, uvs, smoothSeam, out){
@@ -7151,8 +7151,8 @@ const M_LENS = mat(0x2a2016, 0.12);
 const SKIN = ['#e4b797','#dba985','#d4a47f','#c38e67','#a9764f','#8c5d3b','#6e462b','#56361f'], HAIR = ['#1a1411','#2b1e16','#3d2a1c','#583a24','#6f4b2c','#8b6a45','#9c7f58','#2e2823','#7d3517'];
 const IRIS = ['#3a2314','#5a3a1e','#6b6034','#4d6f82','#587058'];
 const rgb = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16)), css = (c, a) => `rgba(${c.map(x => cl(x, 0, 255)|0).join()},${a})`, lerp = (a, b, t) => a.map((x, i) => mix(x, b[i], t));
-function paint(v, seed){
-  const W = LITE ? 512 : 1024, H = LITE ? 384 : 768, c = document.createElement('canvas'); c.width = W; c.height = H;
+function paint(v, seed, still, small){                // the passing looks are painted a little smaller
+  const W = (LITE ? 512 : 1024)*(small ? 0.75 : 1), H = W*0.75, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d', { willReadFrequently: true }), r = seeded(seed % 2147483000 + 99), sk = rgb(SKIN[v.skin]), hr = rgb(HAIR[v.hair]), dk = v.skin/7, deep = lerp(sk.map(x => x*0.42), [70,24,14], 0.25), red = lerp(sk, [186,58,40], 0.62);
   g.fillStyle = css(sk, 1); g.fillRect(0, 0, W, H); g.setTransform(W/(2*PW), 0, 0, -H/(Y1-Y0), W/2, H*Y1/(Y1-Y0));
   const blob = (x, y, rx, ry, col, al) => { for (const s of x ? [-1, 1] : [1]){ g.save(); g.translate(s*x, y); g.scale(rx, ry); const G = g.createRadialGradient(0,0,0,0,0,1); G.addColorStop(0, css(col, al)); G.addColorStop(0.45, css(col, al*0.62)); G.addColorStop(1, css(col, 0)); g.fillStyle = G; g.fillRect(-1,-1,2,2); g.restore(); } };
@@ -7184,10 +7184,10 @@ function paint(v, seed){
     const path = () => { g.beginPath(); up.forEach((p, i) => i ? g.lineTo(s*p[0], p[1]) : g.moveTo(s*p[0], p[1])); lo.slice().reverse().forEach(p => g.lineTo(s*p[0], p[1])); g.closePath(); };
     g.save(); path(); g.fillStyle = css(lerp([232,224,214], sk, 0.12), 1); g.fill(); g.clip();
     g.fillStyle = css([190,96,80], 0.75); g.beginPath(); g.ellipse(s*(E.z - E.hw + 1.4), -0.9, 2.3, 1.7, 0, 0, 7); g.fill();
-    const ix = s*E.z + v.gx, iy = 0.4 + v.gy, ir = 6.1, ic = rgb(IRIS[v.iris]); let G = g.createRadialGradient(ix, iy, 1, ix, iy, ir); G.addColorStop(0, css(lerp(ic, [255,220,160], 0.25), 1)); G.addColorStop(0.62, css(ic, 1)); G.addColorStop(0.9, css(ic.map(x => x*0.42), 1)); G.addColorStop(1, css(ic.map(x => x*0.35), 0.4)); g.fillStyle = G; g.beginPath(); g.arc(ix, iy, ir, 0, 7); g.fill();
-    g.fillStyle = '#0a0706'; g.beginPath(); g.arc(ix, iy, 2.6, 0, 7); g.fill();
+    if (still){ const ix = s*E.z + v.gx, iy = 0.4 + v.gy, ir = 6.1, ic = rgb(IRIS[v.iris]); let G = g.createRadialGradient(ix, iy, 1, ix, iy, ir); G.addColorStop(0, css(lerp(ic, [255,220,160], 0.25), 1)); G.addColorStop(0.62, css(ic, 1)); G.addColorStop(0.9, css(ic.map(x => x*0.42), 1)); G.addColorStop(1, css(ic.map(x => x*0.35), 0.4)); g.fillStyle = G; g.beginPath(); g.arc(ix, iy, ir, 0, 7); g.fill();
+    g.fillStyle = '#0a0706'; g.beginPath(); g.arc(ix, iy, 2.6, 0, 7); g.fill(); }
     g.beginPath(); up.forEach((p, i) => i ? g.lineTo(s*p[0], p[1]) : g.moveTo(s*p[0], p[1])); g.lineWidth = 5; g.strokeStyle = 'rgba(30,14,10,0.36)'; g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); g.arc(ix + 1.9, iy + 2.1, 1.05, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.arc(ix - 1.8, iy - 2.2, 1.0, 0, 7); g.fill(); g.restore();
+    if (still){ const ix = s*E.z + v.gx, iy = 0.4 + v.gy; g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); g.arc(ix + 1.9, iy + 2.1, 1.05, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.arc(ix - 1.8, iy - 2.2, 1.0, 0, 7); g.fill(); } g.restore();
   }
   line(lo.filter((p, i) => i > 5), 0.75, lerp(deep, [60,20,14], 0.5), 0.5);
   line(up, 1.5, [22,12,9], 0.92); line(up.slice(13).concat([[E.z + E.hw + 2, up[24][1] + 0.4]]), v.style === 3 ? 2.1 : 1.5, [22,12,9], 0.85);
@@ -7235,15 +7235,112 @@ function paint(v, seed){
   }
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.flipY = false; t.anisotropy = Math.min(8, MAXANISO); return t;
 }
-const LOOKS = {}, MATS = {}, NM = {}, id = (s, c) => s + (c ? 'c' : 'r');
+const LOOKS = {}, id = (s, c) => s + '|' + (c|0);
 const lk = (s, c) => LOOKS[id(s, c)] || (LOOKS[id(s, c)] = look(s, c));
-return { pt, look: lk, lens: M_LENS,
-  mat(s, c){ const k = id(s, c); if (!MATS[k]){ const m = mat(0xffffff, 0.62); m.map = paint(lk(s, c), s); MATS[k] = m; } return MATS[k]; },
-  head: (s, c) => cachedGeo('face' + id(s, c), () => headGeo(lk(s, c))), helm: s => cachedGeo('helm' + s, () => helmGeo(lk(s))), kit: (s, c) => cachedGeo('kit' + id(s, c), () => kitGeo(lk(s, c))), lensG: s => cachedGeo('lens' + s, () => lensGeo(lk(s))),
-  neck(s, c){ const k = id(s, c), m = this.mat(s, c); if (!NM[k]){ const n = m.clone(); n.morphTargets = n.morphNormals = true; NM[k] = n; }
-    const o = new THREE.Mesh(cachedGeo('neck' + k, () => neckGeo(lk(s, c), c)), NM[k]); o.userData.mid = midTurn(lk(s, c), c); return o; }, bendNeck,
-  /* everything for one rider, as small jobs that aren't done yet */
-  pieces: s => MATS[id(s, 0)] && MATS[id(s, 1)] ? [] : [0, 1].flatMap(c => [() => FACE.mat(s, c), () => FACE.neck(s, c), () => { FACE.head(s, c); FACE.kit(s, c); }]).concat(() => { FACE.helm(s); FACE.lensG(s); FACE.stock(s); }),
+/* ── (RTR58) faces that live ── six looks a rider can blend between, eyes that move and
+   blink, and a neck that is worked out afresh for whichever way his head is turned */
+const E_RACE = 0, E_CALM = 1, E_ALLOUT = 2, E_GLAD = 3, E_ALERT = 4, E_BEAT = 5;
+function lookFor(f, e, seed){
+  const R = f.race || MOODS[(seed >>> 5) % MOODS.length], C = f.calm || {}, k = (seed >>> 3) % 3;
+  if (e === E_CALM) return C;
+  if (e === E_ALLOUT) return k ? { gap:Math.min(15, 7 + 3*k + (R.gap||0)*0.3), up:1.6, teeth:k, wide:1.10, sq:0.85, bi:-3.8, press:0.2, cheekUp:1.2, cu:0.4 } : { press:1, sq:0.85, bi:-3.8, cu:-1.6, wide:1.06, cheekUp:0.6 };
+  if (e === E_GLAD) return { gap:k === 2 ? 3.5 : 6, up:1.2, teeth:1, cu:5, cuA:k === 2 ? 1.2 : 0, wide:1.2, cheekUp:1.7, sq:0.5, bo:0.8 };
+  if (e === E_ALERT) return { gap:k ? 2.2 : 0, teeth:1, sq:-0.12, bi:0.6, bo:1.8, press:k ? 0 : 0.3 };
+  if (e === E_BEAT) return { gap:k === 1 ? 4 : 0, teeth:0, press:k === 1 ? 0 : 0.75, cu:-2.2, bi:1.6, bo:-0.8, sq:0.42, wide:0.98 };
+  return R;
+}
+const LIVE = {}, _lin = h => { const c = new THREE.Color(css(h, 1)); c.convertSRGBToLinear(); return new THREE.Vector3(c.r, c.g, c.b); };
+const eyeOf = v => { const E = EYE(v); return new THREE.Vector4(E.z, E.hw, E.up, E.lo); };
+function live(seed){
+  if (LIVE[seed]) return LIVE[seed];
+  const v0 = lk(seed, 0), sk = rgb(SKIN[v0.skin]), deep = lerp(sk.map(x => x*0.42), [70,24,14], 0.25), ic = rgb(IRIS[v0.iris]);
+  const u = { uMix:{ value:0 }, map2:{ value:null }, uEyeA:{ value:new THREE.Vector4() }, uEyeB:{ value:new THREE.Vector4() }, uTilt:{ value:v0.tiltE },
+    uGaze:{ value:new THREE.Vector2() }, uBlink:{ value:0 }, uIris:{ value:_lin(ic) }, uLid:{ value:_lin(lerp(sk, deep, 0.20)) } };
+  const both = (m, skin) => { m.customProgramCacheKey = () => 'live' + (skin ? 1 : 0); m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
+    s.vertexShader = 'attribute vec3 posB, norB; attribute vec2 uvB; uniform float uMix; varying vec2 vUvB;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = mix(normal, norB, uMix);').replace('#include <begin_vertex>', 'vec3 transformed = mix(position, posB, uMix); vUvB = uvB;');
+    if (skin) s.fragmentShader = `uniform float uMix, uTilt, uBlink; uniform sampler2D map2; uniform vec4 uEyeA, uEyeB; uniform vec2 uGaze; uniform vec3 uIris, uLid; varying vec2 vUvB;\n` + s.fragmentShader.replace('#include <map_fragment>', `
+      vec4 tx = mix(mapTexelToLinear(texture2D(map, vUv)), mapTexelToLinear(texture2D(map2, vUvB)), uMix);
+      { vec2 q = mix(vUv, vUvB, uMix); float mx = (q.x*2.0 - 1.0)*${PW.toFixed(1)}, my = ${Y1.toFixed(1)} - q.y*${(Y1-Y0).toFixed(1)}; vec4 E = mix(uEyeA, uEyeB, uMix);
+        float sd = sign(mx), t = (abs(mx) - E.x)/E.y;
+        if (abs(t) < 1.0 && abs(my) < 12.0){
+          float k = 1.0 - t*t, up = uTilt*t + E.z*pow(k, 0.72)*(1.0 - 0.10*t), lo = uTilt*t - E.w*pow(k, 0.8)*(1.0 + 0.12*t), aa = fwidth(my) + 0.02;
+          if (my < up + aa && my > lo - aa){
+            float in1 = smoothstep(lo - aa*0.5, lo + aa*0.5 + 0.35, my)*(1.0 - smoothstep(up - aa*0.5 - 0.45, up + aa*0.5, my));
+            vec2 d = vec2(abs(mx)*sd - sd*E.x, my - 0.4) - uGaze; d.x /= max(0.75, 1.0 - 0.006*uGaze.x*uGaze.x); float r = length(d), fr = 0.5 + 0.5*sin(atan(d.y, d.x)*17.0);
+            vec3 ir = mix(uIris*1.75, uIris*0.95, smoothstep(2.2, 4.4, r))*(0.88 + 0.24*fr); ir = mix(ir, uIris*0.14, smoothstep(4.6, 6.0, r)); ir = mix(vec3(0.0035), ir, smoothstep(2.5 - aa, 2.8 + aa, r));
+            vec3 c = mix(ir, tx.rgb, smoothstep(6.1 - aa, 6.1 + aa, r));
+            c = mix(c, c*0.42, 1.0 - smoothstep(0.0, 2.6, up - my));
+            vec2 h = d - vec2(1.9, 2.1); c = mix(c, vec3(0.92), 1.0 - smoothstep(1.0 - aa, 1.05 + aa, length(h)));
+            float ed = mix(up, lo + 0.35, uBlink); c = mix(c, uLid*(0.80 + 0.20*smoothstep(ed, ed + 4.0, my)), smoothstep(ed - aa*0.5, ed + aa*0.5, my)*step(0.02, uBlink));
+            c = mix(c, vec3(0.012, 0.006, 0.005), (1.0 - smoothstep(0.45, 0.8 + aa, abs(my - ed)))*0.85*step(0.02, uBlink));
+            tx.rgb = mix(tx.rgb, c, in1);
+          } } }
+      diffuseColor *= tx;`); }; return m; };
+  const L = LIVE[seed] = { u, a:-1, b:-1, m:both(mat(0xffffff, 0.62), 1), mk:both(M_GOGG.clone(), 0), head:new THREE.BufferGeometry(), kit:new THREE.BufferGeometry(), J:{}, H:{}, K:{}, last:'' };
+  L.m.map = TX(seed, 0); L.head.userData.shared = L.kit.userData.shared = true;
+  L.neckG = neckLive(L, v0); L.neckM = mat(0xffffff, 0.62); L.neckM.map = L.m.map;
+  wear(seed, 0, 0, 0); return L;
+}
+/* The paintings are the heavy part, so only the ten riders seen last keep theirs.
+   One that is let go and still worn goes back to the card by itself. */
+const TXS = {}, SEEN = {}; let tick = 0;
+const TX = (s, e) => { SEEN[s] = ++tick; const k = s + '|' + e; if (!TXS[k]) tidy(); return TXS[k] || (TXS[k] = paint(lk(s, e), s, false, e > 1)); };
+function tidy(){ const old = Object.keys(SEEN).sort((a, b) => SEEN[b] - SEEN[a]).slice(10); for (const s of old){ for (let e=0;e<6;e++){ const t = TXS[s + '|' + e]; if (t){ t.dispose(); delete TXS[s + '|' + e]; } } delete SEEN[s]; } }
+/* what he is wearing on his face: look a turning into look b by k */
+function wear(seed, a, b, k){
+  const L = LIVE[seed]; if (k >= 1){ a = b; k = 0; } if (a === b) k = 0;
+  if (L.a !== a || L.b !== b){ L.a = a; L.b = b;
+    const set = (g, A, B) => { g.setIndex(A.index); g.setAttribute('position', A.attributes.position); g.setAttribute('normal', A.attributes.normal); g.setAttribute('uv', A.attributes.uv); g.setAttribute('posB', B.attributes.position); g.setAttribute('norB', B.attributes.normal); g.setAttribute('uvB', B.attributes.uv); if (!g.boundingSphere) g.computeBoundingSphere(); };
+    const H = e => L.H[e] || (L.H[e] = headGeo(lk(seed, e))), K = e => L.K[e] || (L.K[e] = kitGeo(lk(seed, e)));
+    set(L.head, H(a), H(b)); set(L.kit, K(a), K(b)); L.m.map = L.neckM.map = TX(seed, a); L.u.map2.value = TX(seed, b); L.u.uEyeA.value.copy(eyeOf(lk(seed, a))); L.u.uEyeB.value.copy(eyeOf(lk(seed, b))); }
+  L.u.uMix.value = k; L.k = k; SEEN[seed] = ++tick;
+}
+/* the neck: rows from the collar are his, the rest runs up to meet the head's own skin */
+function neckLive(L, v){
+  const R = LITE ? 20 : 44, K0 = LITE ? 3 : 6, K1 = LITE ? 9 : 20, K = K0 + K1, C = R + 1, tg = k => k < K0 ? 0.22*k/K0 : 0.22 + 0.78*(k - K0)/K1, uv = [], ix = [];
+  const A = [], low = [], rad = [], bump = [], Q = [];
+  for (let j=0;j<=R;j++){ const p = j/R*Math.PI*2, up = Math.cos(p), q = Math.abs(p > Math.PI ? p - Math.PI*2 : p), sd = Math.sin(p); Q.push(q); A.push(tubeAt(v, F0, p, 0)); rad.push(vn([-Math.sin(0.45)*up, Math.cos(0.45)*up, Math.sin(p)]));
+    for (let k=0;k<=K;k++){ const g = tg(k), c = mix(2.86, 1.12, Math.pow(g, 0.85)), on = sst(0, 0.16, g)*sst(1, 0.86, g), f = v.style === 3 ? 0.72 : 1;
+      if (k < K0) low.push(tubeAt(v, F0*k/K0, p, 0));
+      bump.push([f*on*(6.2*gs(q - c, 0.24) - 3.2*gs(q - c - 0.52, 0.26)*sst(1, 0.6, g) - 2.6*gs(q - c + 0.55, 0.30)) + (v.style === 3 ? 0.8 : 4.4)*gs(q - Math.PI, 0.24)*gs(g - 0.56, 0.12) + 1.6*gs(q - Math.PI, 0.34)*on*sst(0.7, 0.4, g), f*on*5*gs(q - c, 0.22)*Math.sign(sd)]); } }
+  for (let k=0;k<=K;k++) for (let j=0;j<=R;j++){ let f = j/R*2; if (f > 1) f -= 2; uv.push(j === R >> 1 ? 0.998 : U(f*174), V(-198 + 60*tg(k))); }
+  for (let k=0;k<K;k++) for (let j=0;j<R;j++){ const a = k*C + j, b = a + 1, d = a + C, e = d + 1; if (j !== R >> 1) ix.push(a,b,d, b,e,d); }
+  const o0 = C*(K + 1), mid = R >> 1; for (let k=0;k<=K;k++) uv.push(0.002, V(-198 + 60*tg(k)));
+  for (let k=0;k<K;k++){ const a = o0 + k, b = k*C + mid + 1, d = a + 1, e = b + C; ix.push(a,b,d, b,e,d); }
+  /* hair at the nape: where on the neck each lock lies, worked out once */
+  const r = seeded(104729 + Math.round(v.wide*1e6)), n = LITE ? 26 : 110, LL = LEN(v), locks = [], S = (q, t, h) => { let f = q/(Math.PI*2); if (f < 0) f += 1; const x = f*R, j = Math.min(R-1, x|0), y = K0 + cl(t, 0, 1)*K1, k = Math.min(K-1, y|0); return [k*C + j, x - j, y - k, h]; };
+  const o1 = o0 + K + 1, tmp = blank(); for (let i=0;i<o1;i++) tmp.pos.push(0,0,0);
+  for (let i=0;i<n;i++){ const q = (r() + r()*0.9 - 0.95)*0.84, edge = Math.max(0, 1 - Math.pow(Math.abs(q)/0.80, 2)), t = 1 - r()*r()*0.24*edge, len = LL*(0.6 + 1.0*r())*(0.22 + 0.78*edge)/95, q2 = q*(1 - 0.10*r()), up = 0.5 + 0.09*LL*r(), h3 = up*0.9 + (v.style === 2 ? 2.5*r() : 0), w = 1.5 + 0.9*r(), a = S(q, t, -0.6), b = S(mix(q, q2, 0.5), t - len*0.5, up), d = S(q2, t - len, h3);
+    locks.push([a, b, d, w]); lock(tmp, [0,0,0], [0,-1,0], [0,-2,0], [1,0,0], w, r()); }
+  const nv = tmp.pos.length/3, P = new Float32Array(nv*3), N = new Float32Array(nv*3), g = new THREE.BufferGeometry(), aP = new THREE.BufferAttribute(P, 3), aN = new THREE.BufferAttribute(N, 3); aP.usage = aN.usage = THREE.DynamicDrawUsage;
+  g.setAttribute('position', aP); g.setAttribute('normal', aN); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv.concat(tmp.uv), 2)); g.userData.shared = true;
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.49 - JX, 2.02 - JY, 0), 0.24);
+  const joins = (s, e) => L.J[e] || (L.J[e] = Array.from({ length:C }, (_, j) => joinPoint(lk(s, e), j/R*Math.PI*2)));
+  const G = new Float64Array(o0*3), M = new Float64Array(o0*3);
+  /* m: the head's turn as a 3x3, by columns; yaw only says which strap muscle is working */
+  return { g, set(seed, a, b, mx, m, yaw, m0){
+    const Ja = joins(seed, a), Jb = joins(seed, b), S0 = v.S, rot = (d, o) => { o[0] = m[0]*d[0] + m[3]*d[1] + m[6]*d[2]; o[1] = m[1]*d[0] + m[4]*d[1] + m[7]*d[2]; o[2] = m[2]*d[0] + m[5]*d[1] + m[8]*d[2]; return o; }, ax = vn([0.90, 0.44, 0]), nE = [], h = [0,0,0], Et = [0,0,0];
+    for (let j=0;j<=R;j++){ const A1 = Ja[j], B1 = Jb[j]; for (let c=0;c<3;c++) h[c] = mix(A1.P[c], B1.P[c], mx)*S0 + (c < 2 ? HD_O[c]*1000 : 0);
+      const n0 = [0,1,2].map(c => m0[c]*h[0] + m0[3+c]*h[1] + m0[6+c]*h[2] + (c < 2 ? HD_P[c]*1000 : 0)), E = rot(h, []); E[0] += HD_P[0]*1000; E[1] += HD_P[1]*1000; nE.push(rot(vm(A1.N, B1.N, mx), [])); rot(vm(A1.T, B1.T, mx), Et); const q = Q[j], a0 = A[j], Ln = Math.hypot(...vs(E, a0)), La = Ln*0.95, Lb = Ln*mix(0.8, 1.3, sst(2.0, 2.6, q));
+      for (let k=0;k<=K;k++){ const i = (k*C + j)*3, bb = bump[j*(K+1) + k], e = bb[0] - bb[1]*yaw*sst(0.42, 0.66, tg(k)); let x, y, z;
+        if (k < K0){ const w = low[j*K0 + k]; x = w[0]; y = w[1]; z = w[2]; }
+        else { const t = (k - K0)/K1, t2 = t*t, t3 = t2*t, h0 = 2*t3-3*t2+1, h1 = (t3-2*t2+t)*La, h2 = -2*t3+3*t2, h3 = (t3-t2)*Lb; x = h0*a0[0] + h1*ax[0] + h2*E[0] + h3*Et[0]; y = h0*a0[1] + h1*ax[1] + h2*E[1] + h3*Et[1]; z = h0*a0[2] + h2*E[2] + h3*Et[2]; }
+        if (k >= K0){ const t = (k - K0)/K1, ho = (3*t*t - 2*t*t*t)*(1 - sst(0.05, 0.42, t)); x += (n0[0] - E[0])*ho; y += (n0[1] - E[1])*ho; z += (n0[2] - E[2])*ho; } G[i] = x + rad[j][0]*e; G[i+1] = y + rad[j][1]*e; G[i+2] = z + rad[j][2]*e; } }
+    for (let k=0;k<=K;k++){ const w = sst(0.70, 1, (k - K0)/K1), ku = Math.min(K, k+1)*C, kd = Math.max(0, k-1)*C; for (let j=0;j<=R;j++){ const i = (k*C + j)*3, a1 = (k*C + (j === R ? 1 : j + 1))*3, b1 = (k*C + (j === 0 ? R - 1 : j - 1))*3, c1 = (ku + j)*3, d1 = (kd + j)*3;
+      const ux = G[a1]-G[b1], uy = G[a1+1]-G[b1+1], uz = G[a1+2]-G[b1+2], wx = G[c1]-G[d1], wy = G[c1+1]-G[d1+1], wz = G[c1+2]-G[d1+2]; let nx = uy*wz-uz*wy, ny = uz*wx-ux*wz, nz = ux*wy-uy*wx, l = Math.hypot(nx, ny, nz) || 1;
+      if (nx*rad[j][0] + ny*rad[j][1] + nz*rad[j][2] < 0) l = -l; nx = mix(nx/l, nE[j][0], w); ny = mix(ny/l, nE[j][1], w); nz = mix(nz/l, nE[j][2], w); l = Math.hypot(nx, ny, nz) || 1; M[i] = nx/l; M[i+1] = ny/l; M[i+2] = nz/l; } }
+    const put = (i, s) => { P[i] = G[s]/1000 - JX; P[i+1] = G[s+1]/1000 - JY; P[i+2] = G[s+2]/1000; N[i] = M[s]; N[i+1] = M[s+1]; N[i+2] = M[s+2]; };
+    for (let i=0;i<o0*3;i+=3) put(i, i); for (let k=0;k<=K;k++) put((o0 + k)*3, (k*C + mid)*3);
+    const at = ([c, x, y, h], nn) => { const o = [0,0,0]; for (let q=0;q<3;q++){ const f = Z => mix(mix(Z[c*3+q], Z[c*3+3+q], x), mix(Z[(c+C)*3+q], Z[(c+C)*3+3+q], x), y); nn[q] = f(M); o[q] = f(G) + nn[q]*h; } return o; };
+    let o = o1*3; const nn = [0,0,0], n2 = [0,0,0]; for (const [a, b, d, w] of locks){ const pa = at(a, nn), pb = at(b, n2), pd = at(d, n2), s = vn(vx(vn(vs(pd, pa)), nn)); [[pa,1],[pb,0.85],[pd,0.06]].forEach(([p, k]) => { for (const [x, y] of [[-1,0],[0,0.8],[1,0]]){ for (let q=0;q<3;q++) P[o+q] = (p[q] + (s[q]*x + nn[q]*y)*w*k)/1000 - (q === 0 ? JX : q === 1 ? JY : 0); const l = [0,1,2].map(q => nn[q] + s[q]*x*0.8), z = Math.hypot(...l) || 1; for (let q=0;q<3;q++) N[o+q] = l[q]/z; o += 3; } }); }
+    if (!g.index){ /* wound to face outward */ const i = K0*C + (R >> 2), T = q => [P[q*3],P[q*3+1],P[q*3+2]], c = vx(vs(T(i+1), T(i)), vs(T(i+C), T(i))); if (c[2]*P[i*3+2] < 0) for (let t=0;t<ix.length;t+=3){ const x = ix[t+1]; ix[t+1] = ix[t+2]; ix[t+2] = x; } g.setIndex(ix.concat(tmp.idx)); }
+    aP.needsUpdate = aN.needsUpdate = true; } };
+}
+return { pt, look: lk, lens: M_LENS, live, wear,
+  /* the gate crew, seen from far off, keep one still face */
+  head: (s, c) => cachedGeo('still' + id(s, c), () => headGeo(lk(s, c))), kit: (s, c) => cachedGeo("skit" + id(s, c), () => kitGeo(lk(s, c))), mat(s, c){ const k = 'still' + id(s, c); if (!TXS[k]){ const m = mat(0xffffff, 0.62); m.map = paint(lk(s, c), s, true); TXS[k] = m; } return TXS[k]; },
+  helm: s => cachedGeo('helm' + s, () => helmGeo(lk(s))), lensG: s => cachedGeo('lens' + s, () => lensGeo(lk(s))),
+  pieces: s => LIVE[s] && [0,1,2,3,4,5].every(e => TXS[s + '|' + e]) ? [] : [() => live(s), () => { FACE.helm(s); FACE.lensG(s); FACE.stock(s); }].concat([1,2,3,4,5].map(e => () => { TX(s, e); wear(s, 0, e, 0); })).concat(() => wear(s, 0, 0, 0)),
   stock: s => cachedGeo('stock' + s, () => stockGeo(lk(s))) };
 })();
 /* where the stirrup leather leaves the saddle, and the iron under the foot */
@@ -7374,8 +7471,7 @@ function makeJockey(mBody, mSleeve, mCap, seed){
      He has two faces, one to race in and one for the parade; sitting up changes them over. */
   const put = (into, geo, m) => { const o = new THREE.Mesh(geo, m); o.position.set(HD_O[0], HD_O[1], 0); into.add(o); };
   put(hd, FACE.helm(sd), mCap); put(hd, FACE.lensG(sd), FACE.lens);
-  hd.userData.faces = [0, 1].map(c => { const f = new THREE.Group(); put(f, FACE.head(sd, c), FACE.mat(sd, c)); put(f, FACE.kit(sd, c), M_GOGG); f.visible = !c; hd.add(f); return f; });
-  hd.userData.necks = [0, 1].map(c => { const o = FACE.neck(sd, c); o.visible = !c; lean.add(o); return o; });
+  { const L = FACE.live(sd), f = new THREE.Group(); put(f, L.head, L.m); put(f, L.kit, L.mk); hd.add(f); hd.userData.seed = sd; hd.userData.faces = f.children.slice(); hd.userData.neck = new THREE.Mesh(L.neckG.g, L.neckM); lean.add(hd.userData.neck); }
 
   /* the arms, each hung off its own shoulder so the pump turns there */
   const arms = [], fores = [];
@@ -7715,11 +7811,35 @@ const hash3 = (x, y, z) => { const s = Math.sin(x*127.1+y*311.7+z*74.7)*43758.54
 function noise3(x, y, z){ const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z),f=v=>v*v*(3-2*v),u=f(x-X),v=f(y-Y),w=f(z-Z),L=(a,b,t)=>a+(b-a)*t;
   const h=(i,j,k)=>hash3(X+i,Y+j,Z+k); return L(L(L(h(0,0,0),h(1,0,0),u),L(h(0,1,0),h(1,1,0),u),v),L(L(h(0,0,1),h(1,0,1),u),L(h(0,1,1),h(1,1,1),u),v),w); }
 const BALL = new THREE.Sphere(new THREE.Vector3(0.1, 1.15, 0), 2.2);        // everything a horse can reach, for culling
+/* (RTR58) The neck, slimmed from the sculpt. Along a line from the withers to the poll,
+   each row is [how far along, underside, crest, width], as shares of the
+   sculpted size. The poll and the breast stay put, so the head, the bridle and
+   the shoulder still fit; between them the underline is drawn up, which gives
+   the breast its own point and the throat its clean curve. */
+const SLIM = [[-0.12,1,1,1],[0.06,1,0.985,0.97],[0.20,0.87,0.95,0.90],[0.36,0.765,0.91,0.845],[0.52,0.735,0.88,0.835],[0.66,0.78,0.88,0.86],[0.76,0.88,0.93,0.92],[0.86,1,1,1]];
+const slimAt = (s, c) => { const T = SLIM; if (s <= T[0][0] || s >= T[T.length-1][0]) return 1; let i = 0; while (T[i+1][0] < s) i++;
+  const m = j => j <= 0 || j >= T.length-1 ? 0 : (T[j+1][c]-T[j-1][c])/(T[j+1][0]-T[j-1][0]), w = T[i+1][0]-T[i][0], t = (s-T[i][0])/w, t2 = t*t, t3 = t2*t;
+  return (2*t3-3*t2+1)*T[i][c] + (t3-2*t2+t)*w*m(i) + (3*t2-2*t3)*T[i+1][c] + (t3-t2)*w*m(i+1); };
+const NECK_D = [0.8247, 0.5655];                       // the way the neck runs, from neck1 toward the head
+function slimPt(x, y, z, o){
+  const s = (x-0.76)*NECK_D[0]+(y-1.52)*NECK_D[1], h = (y-1.52)*NECK_D[0]-(x-0.76)*NECK_D[1], b = smooth01((h+0.06)/0.12);
+  const kb = slimAt(s, 1), q = h*(kb+(slimAt(s, 2)-kb)*b);
+  o[0] = 0.76+s*NECK_D[0]-q*NECK_D[1]; o[1] = 1.52+s*NECK_D[1]+q*NECK_D[0]; o[2] = z*slimAt(s, 3); return o;
+}
+/* move the skin, and turn its shading to suit */
+function slimNeck(P, N){
+  const a = [0,0,0], b = [0,0,0], c = [0,0,0], e = 0.002;
+  for (let i=0;i<P.length;i+=3){ const x = P[i], y = P[i+1], z = P[i+2], s = (x-0.76)*NECK_D[0]+(y-1.52)*NECK_D[1]; if (x < 0.55 || y < 1.0 || s <= -0.12 || s >= 0.86) continue;
+    slimPt(x, y, z, a); slimPt(x+e, y, z, b); slimPt(x, y+e, z, c); const kz = slimAt(s, 3);
+    const A = (b[0]-a[0])/e, B = (c[0]-a[0])/e, C = (b[1]-a[1])/e, D = (c[1]-a[1])/e, E = (b[2]-a[2])/e, F = (c[2]-a[2])/e, det = A*D-B*C, n2 = N[i+2]/kz, u = N[i]-E*n2, v = N[i+1]-F*n2;
+    const X = (D*u-C*v)/det, Y = (A*v-B*u)/det, L = Math.hypot(X, Y, n2) || 1; N[i] = X/L; N[i+1] = Y/L; N[i+2] = n2/L; P[i] = a[0]; P[i+1] = a[1]; P[i+2] = a[2]; }
+}
 let BASE = null; const COAT_GEO = new Map();
 function skinBase(){
   if (BASE) return BASE;
   const D = HORSE_DATA, p = unb64(D.p, Int16Array), n = unb64(D.nr, Int8Array), P = new Float32Array(p.length), N = new Float32Array(n.length);
   for (let i=0;i<p.length;i++){ P[i] = p[i]/12000; N[i] = n[i]/127; }
+  slimNeck(P, N);
   return BASE = { P, ao: unb64(D.ao, Uint8Array), pos: new THREE.BufferAttribute(P, 3), nor: new THREE.BufferAttribute(N, 3),
     si: new THREE.Uint16BufferAttribute(unb64(D.bi, Uint8Array), 4), sw: new THREE.BufferAttribute(unb64(D.bw, Uint8Array), 4, true),
     ix: D.ix.map(s => new THREE.BufferAttribute(unb64(s, Uint16Array), 1)) };
@@ -7841,7 +7961,7 @@ function tackGeos(){
 const HOOF_R = 16, hoofRing = (cx, y, sl, rf, rb, rz) => { const p = []; for (let i=0;i<HOOF_R;i++){ const a = i/HOOF_R*TAU, co = Math.cos(a); p.push([cx+(co>=0?rf:rb)*co, y+sl*co, rz*Math.sin(a)]); } return p; };
 
 function make(coatIdx, silkIdx, rider, cloth){
-  const coat = coatOf(coatIdx), S = silkOf(silkIdx), g = new THREE.Group(), u = g.userData;
+  const coat = coatOf(coatIdx), S = silkOf(silkIdx), g = new THREE.Group(), u = g.userData; u.self = () => g; FIELD.add(g);
   const mHide = furry(true), mFace = furry(false), mCoat = mat(coatLin(coat.c), 0.55), mPoint = mat(coatLin(coat.p), 0.60);
   const bones = [], by = {}; for (const [n, par, x, y] of HORSE_DATA.bones){ const b = new THREE.Bone(), p = par ? BONE_AT[par] : [0,0]; b.position.set(x-p[0], y-p[1], 0); b.rotation.order = 'YZX'; (par ? by[par] : g).add(b); bones.push(b); by[n] = b; b.userData.home = b.position.clone(); }
   g.updateMatrixWorld(true);
@@ -7959,6 +8079,68 @@ const _jh = [0,0,0], _jb = [0,0,0], _jm = [0,0,0];
    front of him on a longer rein. The arm is let turn further to reach them. */
 const HEAD_KEEP = 0.96;  // (RTR53) he looks level in the parade too; was 0.8
 const SIT_LEAN = 0.80, SIT_DROP = 0.04, SIT_HIP = 0.10, HAND_SIT = [0.50, 1.92];
+const CROWD_SIDE = -1;
+/* ── (RTR58) what he looks at, and how he feels about it ──
+   Worked out from the picture's own clock, so a replay that stops, stops him too.
+   The eyes go first, the head comes after, and the face changes last. */
+const MINDS = new WeakMap(), FIELD = new Set();
+const mhash = (a, b) => { let h = Math.imul((a ^ (b*2654435761)) >>> 0, 1597334677) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return ((h ^ (h >>> 13)) >>> 0)/4294967296; };
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+/* the rival worth a look: the nearest upsides or just off him, as an angle from straight ahead, left positive */
+function rivalAngle(h, back){
+  let best = null, bd = 1e9; const c = Math.cos(h.rotation.y), s = Math.sin(h.rotation.y);
+  for (const o of FIELD){ if (o === h || !o.visible || !o.parent) continue; const dx = o.position.x - h.position.x, dz = o.position.z - h.position.z; if (dx*dx + dz*dz < 0.25) continue;      // your own mount has a shadow twin
+    const f = dx*c - dz*s, r = dx*s + dz*c; if (Math.abs(f) > 14 || Math.abs(r) < 0.6 && f > 0) continue;
+    if (back ? f > -1.5 : f < -3.5) continue; const d = Math.hypot(f, r*1.4); if (d < bd && d < 15){ bd = d; best = Math.atan2(-r, f); } }
+  return best;
+}
+function think(h, sit, drive, w){
+  const u = h.userData, d = u.jock.userData, H = d.hd, sd = H.userData.seed, L = FACE.live(sd), t = HORSE.T.value; let m = MINDS.get(h);
+  if (!m) MINDS.set(h, m = { t:-1, y:0, vy:0, p:0, vp:0, gy:0, gp:0, a:0, b:0, k:1, idx:sd });
+  if (t === m.t){ m.L = L; return m; }                 // posed twice for one picture (a horse checked): one thought is enough
+  let dt = t - m.t; const cut = m.t < 0 || dt < 0 || dt > 0.6; m.t = t; if (cut) dt = 0;
+  /* time comes to him in beats of a few seconds; each has one thing in it */
+  const T = sit > 0.5 ? 3.4 : 3.0, b = t/T + mhash(sd, 77), n = Math.floor(b), q = (b - n)*T, r = i => mhash(sd + i*7919, n), hard = Math.max(0, drive || 0);
+  let yaw = 0, pitch = 0, exp = sit > 0.5 ? 1 : hard > 0.55 ? 2 : 0; const st = 0.25 + r(1)*0.7, len = sit > 0.5 ? 1.2 + r(2)*1.1 : 0.55 + r(2)*0.6, on = q > st && q < st + len, c = r(3);
+  if (on){
+    if (sit > 0.5){
+      if (c < 0.42){ yaw = CROWD_SIDE*(0.55 + 0.5*r(4)); pitch = 0.10*r(5); exp = r(6) < 0.6 ? 3 : 1; }              // up at the stand
+      else if (c < 0.62){ const a = rivalAngle(h, r(7) < 0.5); yaw = a === null ? 0.5*(r(4) < 0.5 ? -1 : 1) : a; exp = r(6) < 0.4 ? 3 : 4; }
+      else if (c < 0.82){ pitch = -0.42; yaw = 0.16*(r(4) < 0.5 ? -1 : 1); }                                         // down at his horse
+      else { yaw = -CROWD_SIDE*(0.35 + 0.4*r(4)); exp = 4; } }
+    else {
+      const back = c < 0.22 && hard < 0.8, a = c < 0.74 ? rivalAngle(h, back) : null;
+      if (a !== null){ yaw = a; exp = back ? 4 : hard > 0.55 ? 2 : r(6) < 0.5 ? 4 : 0; }
+      else if (c > 0.86) pitch = -0.22; } }                                                                         // down at her shoulder
+  if (u.alarm > 0.15) exp = 4; u.alarm = 0;                                                                        // his horse is being snatched up
+  const film = LOD_ON && RP.on;
+  if (film && RP.mode === 'stretch'){ const k = RP.horses.indexOf(h); if (k >= 0 && RP.prevD[k] <= 0) exp = k === RP.winK ? 3 : 5; }
+  else if (u.mood !== undefined && !film) exp = u.mood;                                                                          // after the wire: pleased, or not
+  if (u.gaze){ yaw = u.gaze[0]; pitch = u.gaze[1]; }
+  yaw = Math.max(-1.35, Math.min(1.35, yaw));
+  /* the head takes about two thirds of it and gets there in a quarter of a second; the eyes make up the rest */
+  const hy = Math.max(-0.92, Math.min(0.92, yaw*(Math.abs(yaw) < 0.22 ? 0.25 : 0.74))), hp = pitch*0.62, wn = sit > 0.5 ? 9 : 13;
+  if (cut){ m.y = hy; m.p = hp; m.vy = m.vp = 0; }
+  for (let i=0, N=Math.ceil(dt/0.012), e=dt/(N||1); i<N; i++){ m.vy += ((hy - m.y)*wn*wn - 2*0.92*wn*m.vy)*e; m.y += m.vy*e; m.vp += ((hp - m.p)*wn*wn - 2*0.92*wn*m.vp)*e; m.p += m.vp*e; }
+  /* the eyes are never quite still */
+  const sb = t/0.83 + mhash(sd, 5)*9, sn = Math.floor(sb), jy = (mhash(sd + 11, sn) - 0.5)*0.16, jp = (mhash(sd + 12, sn) - 0.5)*0.07, tgY = yaw + jy - m.y, tgP = pitch + jp - m.p - (sit > 0.5 ? 0 : 0.02), ke = cut ? 1 : 1 - Math.exp(-dt*38);
+  m.gy += (Math.max(-0.50, Math.min(0.50, tgY)) - m.gy)*ke; m.gp += (Math.max(-0.32, Math.min(0.24, tgP)) - m.gp)*ke;
+  /* a blink every few seconds, and often one as the head goes round */
+  const bb = t/3.1 + mhash(sd, 9), bn = Math.floor(bb), bq = (bb - bn)*3.1 - 0.3 - 2.3*mhash(sd + 13, bn), bl = x => x < 0 || x > 0.24 ? 0 : x < 0.07 ? x/0.07 : x < 0.12 ? 1 : 1 - (x - 0.12)/0.12;
+  const blink = Math.max(bl(bq), on && Math.abs(yaw) > 0.5 && r(8) < 0.6 ? bl(q - st - 0.05) : 0);
+  /* one face turning into the next */
+  if (cut){ m.a = m.b = exp; m.k = 1; } else { m.k = Math.min(1, m.k + dt/0.42); if (m.k >= 1 && m.b !== exp){ m.a = m.b; m.b = exp; m.k = 0; } }
+  const ks = m.k*m.k*(3 - 2*m.k); FACE.wear(sd, m.a, m.b, ks);
+  L.u.uGaze.value.set(-13*Math.sin(m.gy), 13*Math.sin(m.gp)); L.u.uBlink.value = Math.min(1, Math.max(blink, 0.20*Math.max(0, -m.gp/0.3)));
+  m.L = L; return m;
+}
+const _hq = new THREE.Quaternion(), _hm = new THREE.Matrix4(), _hx = new THREE.Vector3(1,0,0), _hy = new THREE.Vector3(0,1,0), _hz = new THREE.Vector3(0,0,1);
+function carryHead(u, lean, sit, drive, w){
+  const h = u.self(), d = u.jock.userData, H = d.hd, m = think(h, sit, drive, w), L = m.L, q = H.quaternion;
+  q.setFromAxisAngle(_hz, -HEAD_KEEP*lean); q.multiply(_hq.setFromAxisAngle(_hy, H.userData.yaw + m.y)); q.multiply(_hq.setFromAxisAngle(_hx, -0.10*m.y)); q.multiply(_hq.setFromAxisAngle(_hz, H.userData.tilt + m.p + (sit > 0.5 ? 0.012 : 0.016)*Math.sin(w - 0.9)));
+  const f = u.level === 2 ? 1 : u.level ? 2 : 3, key = q.x.toFixed(f) + '|' + q.y.toFixed(f) + '|' + q.z.toFixed(f) + '|' + L.a + L.b + L.u.uMix.value.toFixed(Math.min(2, f));   // far off, the neck is worked out less often
+  if (key !== L.last){ L.last = key; const z0 = H.userData.tilt - HEAD_KEEP*lean, c0 = Math.cos(z0), s0 = Math.sin(z0), e = _hm.makeRotationFromQuaternion(q).elements; L.neckG.set(H.userData.seed, L.a, L.b, L.u.uMix.value, [e[0],e[1],e[2],e[4],e[5],e[6],e[8],e[9],e[10]], m.y, [c0,s0,0,-s0,c0,0,0,0,1]); }
+}
 function poseRider(u, w, drive, crop, sit, kk, go){
   const st = sit || 0;
   const j = u.jock, d = j.userData;
@@ -7977,9 +8159,7 @@ function poseRider(u, w, drive, crop, sit, kk, go){
   d.seats[0].visible = st < 0.5; d.seats[1].visible = st >= 0.5;
   /* (RTR25) his head stays up and looking where he's going: it gives back
      most of the lean, sat up or down over her, and keeps his own carriage */
-  if (d.hd){ d.hd.rotation.z = d.hd.userData.tilt - HEAD_KEEP*lean; d.hd.rotation.y = d.hd.userData.yaw;
-    d.hd.userData.faces[0].visible = st < 0.5; d.hd.userData.faces[1].visible = st >= 0.5;
-    d.hd.userData.necks.forEach((n, i) => { n.visible = i ? st >= 0.5 : st < 0.5; if (n.visible) FACE.bendNeck(n, d.hd.rotation.z); }); }
+  if (d.hd) carryHead(u, lean, st, dr, w);
   const arc = cs > 0 ? Math.sin(Math.PI*(1-cs)) : 0;     // the crop, out and back
   const soft = Math.max(0, -dr);
   /* Where the hands are wanted, and the shoulder they have to reach from
@@ -9322,6 +9502,7 @@ function stepRival(r, dt){
      crossed: for the print. */
   if (r.finishT===null && r.s>=TOTAL){
     const over = ds > 1e-6 ? clamp((r.s - TOTAL)/ds, 0, 1) : 0;
+    if (r.mesh) r.mesh.userData.mood = me.finishT === null && !rivals.some(o => o !== r && o.finishT !== null) ? 3 : 5;
     r.finishT = raceT + (1 - over)*dt;
     r.fin = { v: ds/Math.max(1e-6, dt), w: r.w, ph: r.phase - over*(r.v/strideOf(r.id))*dt };
   }
@@ -9626,6 +9807,7 @@ function stepMe(dt){
 
   if (me.finishT===null && me.s>=TOTAL){                       // (RTR47.3) to the fraction of a frame
     const over = ds > 1e-6 ? clamp((me.s - TOTAL)/ds, 0, 1) : 0;
+    if (myHorse) myHorse.userData.mood = rivals.some(o => o.finishT !== null) ? 5 : 3;
     me.finishT = raceT + (1 - over)*dt;
     me.fin = { v: ds/Math.max(1e-6, dt), w: me.w, ph: me.phase - over*Math.max(0.6, me.v/strideOf(mountId))*dt };
     raceState='after'; afterT=0;
@@ -11200,6 +11382,7 @@ function rpRestart(){
   for (let i=0;i<N && winI === N-1;i++)
     for (let k=0;k<RP.D.length;k++) if (RP.D[k][i] <= 0){ winI = i; break; }
   RP.end = Math.min((N-1)/RP.hz, winI/RP.hz + RP_AFTER);
+  RP.winK = RP.D.reduce((a, d, k) => d[winI] < RP.D[a][winI] ? k : a, 0);           // (RTR58) who is pleased about it
   rpCallEl.style.opacity = '0';
   document.getElementById('rpSlow').classList.toggle('lit', RP.speed < 1);
 }
@@ -11502,7 +11685,7 @@ function patFx(F, T){
    go up from the withers, and his rider stands up and takes a hold */
 function patCheckPose(h, ph, c){
   const u = h.userData, w = ph*Math.PI*2;
-  h.rotation.z = 0.10*c; h.position.y = 0.14*c; u.pn = true;
+  h.rotation.z = 0.10*c; h.position.y = 0.14*c; u.pn = true; u.alarm = c;
   HORSE.check(h, (0.42 + 0.06*Math.sin(w*2))*c, w);
   poseRider(u, w, 0.85 - 1.85*c, 0, 0.85*c);
   u.jock.position.y += 0.06*c;
