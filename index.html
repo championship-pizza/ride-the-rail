@@ -3847,7 +3847,7 @@
 /* which build this is, printed at the foot of the home page — worth having
    when the game is installed from the home screen and there is no address
    bar to tell you */
-const VERSION = 'RTR56';
+const VERSION = 'RTR57';
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 
 /* ══ the device ═════════════════════════════════════════════════════════
@@ -11256,7 +11256,7 @@ function closeReplay(){
   RP.hidden.forEach(o => { o.visible = true; }); RP.hidden = [];
   if (SURF !== RP.surf){ SURF = RP.surf; applySurface(); }
   if (RP.fog){ scene.fog.near = RP.fog[0]; scene.fog.far = RP.fog[1]; }
-  hush();
+  hush(); stopClips();                        // (RTR57) nothing from the film outlasts it
   document.body.classList.remove('replaying');
   rpEl.hidden = true;
   showScreen(RP.back);
@@ -11584,6 +11584,7 @@ function patLabels(){
     + '<i class="vic"></i><b>' + who(F.vic) + '</b>';
 }
 function patRestart(){
+  RP.murmur = 1;                              // (RTR57)
   RP.si = 0; RP.t = 0; RP.snap = true; RP.callT = 0; RP.called = false;
   patStartShot();
   rpCallEl.style.opacity = '0';
@@ -11696,8 +11697,15 @@ function patrolFrame(dt){
     patPuff(patPuffs[0], RP.puff[0], T);
     patPuff(patPuffs[1], RP.puff[1], T - Tc);
     RP.gasp = Math.max(0, RP.gasp - dt*0.45);
-    if (AC && crowdGain){ crowdGain.gain.value = 0.015 + 0.16*RP.gasp; crowdFilter.frequency.value = 620 + 500*RP.gasp; }
+    if (AC && crowdFilter) crowdFilter.frequency.value = 620 + 500*RP.gasp;
   }
+  /* (RTR57) the stands murmur under the film, and fall silent within a second
+     of its last picture (only the last shot gets here with its time run out) */
+  if (RP.t >= dur && RP.murmur > 0){
+    RP.murmur = Math.max(0, RP.murmur - dt/0.7);
+    if (!RP.murmur) stopClips();
+  }
+  if (AC && crowdGain) crowdGain.gain.value = (0.015 + 0.16*RP.gasp)*RP.murmur;
   const group = [off, vic, third].filter(Boolean).sort((a, b) => b.s - a.s);
   if (!group.length) group.push(at[0]);
   /* the middle of the two, along the track, and the cameras off that */
