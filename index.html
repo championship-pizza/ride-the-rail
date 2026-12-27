@@ -3847,7 +3847,7 @@
 /* which build this is, printed at the foot of the home page — worth having
    when the game is installed from the home screen and there is no address
    bar to tell you */
-const VERSION = 'RTR59';
+const VERSION = 'RTR60';
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 
 /* ══ the device ═════════════════════════════════════════════════════════
@@ -4660,7 +4660,10 @@ function setSky(d, i){
    cloud of lines serves the saddle, the aerial, the big screen and the films
    alike, and nothing is moved from JS but the clock. Each streak leans along
    the way the drop is going past that camera, so from the saddle at speed
-   the rain comes at you, and from the stands it falls. */
+   the rain comes at you, and from the stands it falls.
+   (RTR60) On the barn visit there is a roof overhead: uRoof is its plan (x0, x1,
+   z0, z1) in the barn area's frame, uToBarn takes a drop there, and any streak
+   with either end under it is not drawn. Out in the yard it still falls. */
 const RAIN_BOX = 46, RAIN_FALL = new THREE.Vector3(-2.2, -15.5, 1.1);
 const rainFx = (() => {
   const n = Q.mode === 'full' ? 3200 : Q.mode === 'medium' ? 2100 : 1300;
@@ -4675,14 +4678,19 @@ const rainFx = (() => {
   const m = new THREE.ShaderMaterial({
     transparent:true, depthWrite:false, fog:false,
     uniforms:{ uOff:{value:new THREE.Vector3()}, uTail:{value:new THREE.Vector3(0,0.8,0)},
-               uBox:{value:RAIN_BOX}, uCol:{value:new THREE.Color(0xd4dbe2)}, uA:{value:0.34} },
+               uBox:{value:RAIN_BOX}, uCol:{value:new THREE.Color(0xd4dbe2)}, uA:{value:0.34},
+               uDry:{value:0}, uRoof:{value:new THREE.Vector4()}, uToBarn:{value:new THREE.Matrix4()} },
     vertexShader:`uniform vec3 uOff; uniform vec3 uTail; uniform float uBox; uniform float uA;
+      uniform float uDry; uniform vec4 uRoof; uniform mat4 uToBarn;
+      bool under(vec3 w){ vec2 q = (uToBarn * vec4(w, 1.0)).xz;
+        return q.x > uRoof.x && q.x < uRoof.y && q.y > uRoof.z && q.y < uRoof.w; }
       attribute float aEnd; varying float vA;
       void main(){
         vec3 p = mod(position + uOff - cameraPosition + uBox*0.5, uBox) - uBox*0.5;
         float d = length(p);
         vA = uA * smoothstep(uBox*0.5, uBox*0.30, d) * smoothstep(0.6, 2.4, d) * (1.0 - 0.45*aEnd);
         gl_Position = projectionMatrix * viewMatrix * vec4(p + cameraPosition + uTail*aEnd, 1.0);
+        if (uDry > 0.5 && (under(p + cameraPosition) || under(p + cameraPosition + uTail))){ vA = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
       }`,
     fragmentShader:`uniform vec3 uCol; varying float vA;
       void main(){ gl_FragColor = vec4(uCol, vA); }` });
@@ -5261,6 +5269,7 @@ function ribbon(samples){
    shadow — it is far outside the sun's shadow box. */
 const BARN_AT = {x:-145, z:66, yaw:Math.PI};   // local +z (the fronts) faces the far turn
 const STABLE_HERO = {x:0, z0:-30};            // (RTR38) the visit's stall, set by visitRow()
+const STABLE_ROOF = new THREE.Vector4();      // (RTR60) what its roof covers, eave to eave: x0, x1, z0, z1
 (function barns(){
   const M_BWALL = mat(0xe2d0ad, 0.86), M_BTRIM = mat(0xf4f1e8, 0.70),
         M_BROOF = mat(0x2d5a43, 0.84, 0.06), M_BWOOD = mat(0x5e4630, 0.80),
@@ -5409,6 +5418,7 @@ const STABLE_HERO = {x:0, z0:-30};            // (RTR38) the visit's stall, set 
     /* what lies about in an aisle, near the middle */
     const hx = x0 + pad + bay*(Math.floor(n/2) + 0.5);
     STABLE_HERO.x = hx; STABLE_HERO.z0 = z0;
+    STABLE_ROOF.set(x0 - 0.4, x1 + 0.4, zb - 0.5, z0 + OVER + 0.06);
     sb(1.1, 0.45, 0.5, M_STRAW, hx - 5.6, 0.25, z0 + 0.6);                // a bale
     sb(1.1, 0.45, 0.5, M_STRAW, hx - 5.5, 0.70, z0 + 0.6, 0, 0.1, 0);
     const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.36, 12), M_BGRN);
@@ -12772,6 +12782,9 @@ function openVisit(id, back){
   others.forEach((o, k) => { const h = svHorse(o, X + (k ? 3.6 : -3.6), Z0 - 1.72); h.userData.side = k ? 1 : -1; });
   document.getElementById('svHead').textContent = titleCase(ROSTER[id].name);
   document.getElementById('svSub').textContent = 'Back at the barn after the race';   // (RTR38.1)
+  { const U = rainFx.material.uniforms;                              // (RTR60) dry under the roof
+    SV.frame.updateMatrixWorld(true); U.uToBarn.value.copy(SV.frame.matrixWorld).invert();
+    U.uRoof.value.copy(STABLE_ROOF); U.uDry.value = 1; }
   /* the sun's shadow box comes round to the barn with you */
   const w = new THREE.Vector3(X, 0, Z0); SV.frame.localToWorld(w);
   sun.target.position.set(w.x, 0, w.z); sun.target.updateMatrixWorld();
@@ -12793,7 +12806,7 @@ function openVisit(id, back){
 }
 function closeVisit(){
   if (!SV.on) return;
-  SV.on = false;
+  SV.on = false; rainFx.material.uniforms.uDry.value = 0;
   stopClips();
   BARN.clear();
   SV.horses.forEach(discard); SV.horses = []; SV.hero = null;
