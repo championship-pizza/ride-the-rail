@@ -35,7 +35,7 @@ works.
 
 ## When you change the game
 
-Edit `index.html`, then **bump `CACHE` in `sw.js`** — `rtr-v30` to `rtr-v31`.
+Edit `index.html`, then **bump `CACHE` in `sw.js`** — `rtr-v31` to `rtr-v32`.
 
 That version string is the entire upgrade mechanism. The worker deletes any
 cache that isn't the current one when it activates, so bumping it is what
