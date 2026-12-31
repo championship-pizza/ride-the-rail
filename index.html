@@ -1799,7 +1799,7 @@
 <p>Every inquiry is filmed, as the stewards&rsquo; patrol cameras film a real race. <strong>Watch the inquiry</strong> sits beside <em>Replay stretch run</em> on the chart&rsquo;s header line, on the result screen and in Past charts, whenever the race had one.</p>
 <ul>
 <li><strong>Each incident twice:</strong> first <strong>head-on</strong>, on a long lens from far up the track, then <strong>from the air</strong>, above and behind them. It runs from about three seconds before the nudge to three and a half after, wherever on the track it happened, chutes included.</li>
-<li><strong>The rider who nudged</strong> is ringed in gold and <strong>the horse checked</strong> in white, both named bottom left. If the horse nudged was sent into another&rsquo;s path, he is ringed in blue. Captions call the moment of the nudge and the moment of the check; a film that ended in a disqualification is the case the stewards ruled on, and shows it that way (<em>No. 3 bears out, slams into No. 5</em>).</li>
+<li><strong>The rider who nudged</strong> is ringed in gold and <strong>the horse checked</strong> in white, both named bottom left. If the horse nudged was sent into another&rsquo;s path, he is ringed in blue. Captions call the moment of the nudge and the moment of the check. He pulls up only for a horse in front of him; hit from the side, he is knocked off his line and runs on; a film that ended in a disqualification is the case the stewards ruled on, and shows it that way (<em>No. 3 bears out, slams into No. 5</em>).</li>
 <li><strong>It plays at half speed</strong> to start with; <strong>Half speed</strong> toggles it, as in the stretch replay. <strong>Play again</strong> starts it over; <strong>Back to chart</strong> or <kbd>Esc</kbd> returns you.</li>
 <li><strong>Up to three incidents</strong> a race are kept, one after another, each counted in the header.</li>
 </ul>
@@ -3847,7 +3847,7 @@
 /* which build this is, printed at the foot of the home page — worth having
    when the game is installed from the home screen and there is no address
    bar to tell you */
-const VERSION = 'RTR65';
+const VERSION = 'RTR68';
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 
 /* ══ the device ═════════════════════════════════════════════════════════
@@ -3983,6 +3983,42 @@ const NUDGE_COOL  = 1.0;          // s between one nudge and the next
    finished behind him and within DQ_LENGTHS of him; in the first NUDGE_EARLY
    seconds of a race, at any margin. */
 const INTERF_WIN  = 2.0;
+/* (RTR67) Has he a reason to pull up? Jim's rule: only when it might protect
+   him. The horse coming over on him is in front of him, if only by a head; or
+   the bump has put him in the path of another. Hit from the side by a horse
+   level with him, he is knocked off his line and runs on. then and now are
+   every horse's [distance, path] at the nudge and at this moment; dir is the
+   way the horse nudged was sent. Returns who he pulls up for: { k, cross }. */
+const PULL_AHEAD = 0.5, PULL_BODY = 1.2, PULL_GAP = 3.2, PULL_W = 1.35;   // m
+function pullReason(then, now, by, hit, vic, dir, dt){
+  const V0 = then[vic], V = now[vic];
+  if (!V0 || !V) return null;
+  if (hit === vic){
+    if (then[by] && then[by][0] - V0[0] >= PULL_AHEAD) return { k: by, cross: true };
+  } else if (then[hit] && now[hit] && (V0[1] - then[hit][1])*dir > 0){
+    const a = now[hit][0] - V[0];
+    if (a >= PULL_AHEAD && a <= PULL_GAP && Math.abs(now[hit][1] - V[1]) < PULL_W) return { k: hit, cross: true };
+  }
+  if (dt < (hit === vic ? 0.3 : 0.1)) return null; // he isn't over there yet
+  for (let k = 0; k < now.length; k++){
+    if (k === vic || k === by || !now[k] || !then[k]) continue;
+    const a = now[k][0] - V[0], w = Math.abs(now[k][1] - V[1]);
+    if (a >= PULL_BODY && a <= PULL_GAP && w < PULL_W && w < Math.abs(then[k][1] - V0[1]) - 0.2) return { k, cross: false };
+  }
+  return null;
+}
+const standing = () => [me].concat(rivals).map(o => [o.s, o.w]);
+let LATELY = [];                                   // the last two seconds, ten times a second, for the stewards
+function keepLately(){
+  const n = LATELY.length;
+  if (n && runT < LATELY[n-1].t) LATELY = [];       // a new race
+  else if (n && runT - LATELY[n-1].t < 0.0999) return;
+  LATELY.push({ t: runT, at: standing() });
+  while (runT - LATELY[0].t > INTERF_WIN + 0.2) LATELY.shift();
+}
+/* had he a reason to pull up at any moment from the nudge to the check? */
+const hadReason = (tg, v) => LATELY.filter(x => x.t > tg.t).concat({ t: runT, at: standing() })
+  .some(x => pullReason(tg.at, x.at, tg.by, tg.hit, v.k, tg.dir, x.t - tg.t));
 const DQ_LENGTHS  = 3;
 const NUDGE_EARLY = 10;
 /* How readily a rider reaches for it, per second of the chance being there:
@@ -8107,6 +8143,7 @@ function gallop(h, phase, drive, crop, go){
   u.tone.value = 0.12+amp*0.88*Math.pow(0.5+0.5*Math.cos((k-6.3)/16*TAU), 1.4);      // the quarters stand out as the legs gather, and smooth away as she stretches
 }
 function walk(h, phase){
+  h.userData.past = 0;                                  // (RTR68)
   h.userData.tone.value = 0.12;
   const u = h.userData, k = ((phase%1)+1)%1*16, w = k/16*TAU, t = setBones(u, WALK, walkTrunk, k, 1);
   follow(u, w, 0.10, -0.72+0.04*Math.sin(w)); u.jock.position.y = JY-SIT_DROP+t.lift*0.6+0.012; u.jock.rotation.z = 0; poseRider(u, w, 0, 0, 1);
@@ -8195,6 +8232,7 @@ function think(h, sit, drive, w){
   const film = LOD_ON && RP.on;
   if (film && RP.mode === 'stretch'){ const k = RP.horses.indexOf(h); if (k >= 0 && RP.prevD[k] <= 0) exp = k === RP.winK ? 3 : 5; }
   else if (u.mood !== undefined && !film) exp = u.mood;                                                                          // after the wire: pleased, or not
+  if (u.homeLook){ yaw = u.homeLook.look || yaw*0.3; pitch = -u.homeLook.down; }      // (RTR68)
   if (u.gaze){ yaw = u.gaze[0]; pitch = u.gaze[1]; }
   yaw = Math.max(-1.35, Math.min(1.35, yaw));
   /* the head takes about two thirds of it and gets there in a quarter of a second; the eyes make up the rest */
@@ -8224,12 +8262,43 @@ function carryHead(u, lean, sit, drive, w){
    to 1 a second or so later he comes up off her neck, takes a light hold and
    his hands go quiet. By the ground covered, so a replay shows the same. */
 const EASE_OVER = 18, EASE_DRIVE = -0.35;
-const easeAt = past => { const t = clamp(past/EASE_OVER, 0, 1); return t*t*(3 - 2*t); };
+const easeAt = (past, over) => { const t = clamp(past/(over || EASE_OVER), 0, 1); return t*t*(3 - 2*t); };
+/* (RTR68) No two pull up alike. Past the wire each rider has a way of his own,
+   dealt like cards so a field never shares one until all are used, and then
+   varied. It hangs on who is in the race, so a replay is the same every time.
+   lean, hip: how far he comes up. hx, hy: where his hands go. hold: how much of
+   one he takes. look, down: where he looks. free: a hand off the rein,
+   1 to pat her neck, 2 a fist in the air. at, over: metres past the wire when he
+   starts to come up, and how long he takes. */
+const HOME_WAYS = [
+  { lean:0.78, hip:0.17,  hx:-0.24, hy: 0.10, hold:-0.50 },                         // stands right up in the irons
+  { lean:-0.05, hip:-0.02, hx: 0.03, hy:-0.01, hold:-0.05 },                        // stays down and lets her gallop out
+  { lean:0.44, hip:0.09,  hx:-0.10, hy: 0.05, hold:-0.35, look:1 },                 // has a look round
+  { lean:0.16, hip:0.05,  hx:-0.04, hy: 0.02, hold:-0.25, free:1, down:0.25 },      // a pat on the neck
+  { lean:0.62, hip:-0.05, hx:-0.22, hy: 0.00, hold:-0.60, down:0.40 },              // sits back against her, head down
+  { lean:0.28, hip:0.14,  hx: 0.02, hy: 0.06, hold:-0.20 }                          // up off her back, hands forward
+];
+const WON_WAYS = [
+  { lean:0.70, hip:0.15, hx:-0.20, hy:0.08, hold:-0.35, free:2 },
+  { lean:0.30, hip:0.08, hx:-0.06, hy:0.04, hold:-0.30, free:1, down:0.20 },
+  { lean:0.82, hip:0.17, hx:-0.26, hy:0.11, hold:-0.45, look:1 }
+];
+function homeWay(k, salt, won){
+  const deal = HOME_WAYS.map((q, i) => [mhash(salt*31 + i, 881), q]).sort((a, b) => a[0] - b[0]), r = i => mhash(salt*131 + k*17 + i, 883), v = i => r(i)*2 - 1;
+  const q = won ? WON_WAYS[Math.floor(r(0)*WON_WAYS.length)] : deal[k % deal.length][1];
+  return { lean:q.lean + 0.06*v(1), hip:q.hip + 0.015*v(2), hx:q.hx + 0.025*v(3), hy:q.hy + 0.015*v(4), hold:q.hold + 0.08*v(5),
+    look:q.look ? (r(6) < 0.5 ? -1 : 1)*(0.7 + 0.55*r(7)) : 0, down:q.down || 0, free:q.free || 0, side:r(8) < 0.5 ? 0 : 1,
+    quit:3*r(9), at:1 + 6*r(10), over:9 + 8*r(11) };
+}
+/* who is in it: the same number in the race and in its replay */
+const homeSalt = ids => ids.reduce((a, id) => a + mhash(id|0, 887)*1e6, 0) | 0;
+const homeFor = (h, k, salt, won) => { const u = h.userData, key = k + '|' + salt + '|' + won; if (u.homeKey !== key){ u.homeKey = key; u.home = homeWay(k, salt, won); } };
 const _sx = new THREE.Quaternion(), _sxA = new THREE.Vector3(1, 0, 0);
 function poseRider(u, w, drive, crop, sit, kk, go){
-  const st = sit || 0, ez = u.ease || 0;
+  const st = sit || 0, H = u.home, past = H ? u.past || 0 : 0, ez = past > 0 ? easeAt(past - H.quit) : 0, rz = past > 0 ? easeAt(past - H.at, H.over) : 0, fr = rz && H.free ? easeAt(past - H.at - 4, 15) : 0;      // (RTR68) ez he stops riding, rz he comes up, fr a hand comes off
+  u.homeLook = rz > 0.3 && (H.look || H.down) ? H : null;
   const j = u.jock, d = j.userData;
-  const dr = Math.max(-1, Math.min(1, (drive || 0)*(1-ez) + EASE_DRIVE*ez)), hard = Math.max(0, dr);
+  const dr = Math.max(-1, Math.min(1, (drive || 0)*(1-ez) + (H ? H.hold : 0)*ez)), hard = Math.max(0, dr);
   const cs = Math.max(0, Math.min(1, crop || 0));
   const beat = Math.sin(w - 0.55);
   /* the crouch: down over her in the drive, up off her in a hold */
@@ -8238,8 +8307,8 @@ function poseRider(u, w, drive, crop, sit, kk, go){
      Left out (the walk, a horse snatched up) he only sits or stands. */
   const eff = kk === undefined ? 0 : Math.min(1, 0.45 + 0.65*hard)*(go === undefined ? 1 : go)*(1 - 0.5*ez), at16 = q => Math.cos((kk-q)/16*Math.PI*2);
   const push = eff ? at16(15.5) : 0;
-  d.lean.position.set(eff ? 0.05*eff*at16(10.2) : 0, (eff ? 0.035*eff*at16(4.6) : 0) - SIT_HIP*st + 0.05*ez, 0);
-  const lean = -0.045*push*eff + 0.07*(1-hard) + 0.10*Math.max(0, -dr) - 0.028*beat*(0.45 + 0.85*hard) + SIT_LEAN*st + 0.20*ez;
+  d.lean.position.set(eff ? 0.05*eff*at16(10.2) : 0, (eff ? 0.035*eff*at16(4.6) : 0) - SIT_HIP*st + (H ? H.hip : 0)*rz, 0);
+  const lean = -0.045*push*eff + 0.07*(1-hard) + 0.10*Math.max(0, -dr) - 0.028*beat*(0.45 + 0.85*hard) + SIT_LEAN*st + (H ? H.lean : 0)*rz;
   d.lean.rotation.z = lean;
   d.seats[0].visible = st < 0.5; d.seats[1].visible = st >= 0.5;
   /* (RTR25) his head stays up and looking where he's going: it gives back
@@ -8258,16 +8327,22 @@ function poseRider(u, w, drive, crop, sit, kk, go){
                             + (HAND_HOLD[1] -HAND_CRUISE[1])*soft
                             + 0.008*beat*(0.30 + 1.0*hard);
   if (eff){ const q = at16(14.4)*(go === undefined ? 1 : go)*(1 - 0.75*ez); tx += -0.05 - 0.04*hard + (0.11 + 0.009999999999999995*hard)*q; ty += 0 - 0.03*q; }      // his hands go out and back with her head
+  if (rz){ tx += H.hx*rz; ty += H.hy*rz; }
   if (st){ tx += (HAND_SIT[0] - tx)*st; ty += (HAND_SIT[1] - SIT_DROP*st - ty)*st; }
   const LP = d.lean.position, cl = Math.cos(lean), sl = Math.sin(lean), at = q => [q[0]*cl-q[1]*sl+LP.x, q[0]*sl+q[1]*cl+LP.y];
   const HP = at(LG.hip), SH = at(AR.sh), hnd = [];
   { const q = bend2(HP[0], HP[1], LG.foot[0], LG.foot[1], LG.a, LG.b, 1), T = d.thighs, B = d.shins;
     T.position.set(HP[0], HP[1], 0); T.rotation.z = q[0]; B.position.set(q[2], q[3], 0); B.rotation.z = q[1]; }
   for (let i=0;i<2;i++){
-    const e = i ? off : 0, wx = SH[0]+(0.10*out-0.42*back)/(out+back+1e-6), wy = SH[1]-(0.52*out+0.36*back)/(out+back+1e-6), m = bend2(SH[0], SH[1], (tx-JX)*(1-e)+wx*e, (ty-JY)*(1-e)+wy*e, AR.a, AR.b, -1), A = d.arms[i], F = d.fores[i];
+    const e = i ? off : 0, fh = fr && i === H.side ? fr : 0; let gx = tx-JX, gy = ty-JY;
+    if (fh){ const up = H.free === 2, ax = up ? SH[0]+0.16+0.03*Math.sin(w) : 0.90-JX, ay = up ? SH[1]+0.43+0.05*Math.sin(w) : 1.875-JY+0.035*Math.sin(w); gx += (ax-gx)*fh; gy += (ay-gy)*fh; }
+    if (rz){ const dx = gx-SH[0], dy = gy-SH[1], D = Math.hypot(dx, dy), k = D > 0.53 ? 1 + (0.53/D - 1)*rz : 1; gx = SH[0]+dx*k; gy = SH[1]+dy*k; }      // his elbows stay bent
+    const wx = SH[0]+(0.10*out-0.42*back)/(out+back+1e-6), wy = SH[1]-(0.52*out+0.36*back)/(out+back+1e-6), m = bend2(SH[0], SH[1], gx*(1-e)+wx*e, gy*(1-e)+wy*e, AR.a, AR.b, -1), A = d.arms[i], F = d.fores[i];
     A.position.set(SH[0], SH[1], 0); A.rotation.z = m[0]; F.position.set(m[2], m[3], 0); F.rotation.z = m[1]; A.rotation.x = F.rotation.x = 0; hnd.push(e > 0.02 ? hnd[0] : [m[4]+(FIST_AT[0]-AR.b)*Math.cos(m[1])-FIST_AT[1]*Math.sin(m[1]), m[5]+(FIST_AT[0]-AR.b)*Math.sin(m[1])+FIST_AT[1]*Math.cos(m[1]), (i ? 1 : -1)*FIST_AT[2]]);
+    if (fh && H.free === 2){ const sg = i ? 1 : -1, a = sg*0.42*fh, c = Math.cos(a), s = Math.sin(a), z = sg*0.15; _sx.setFromAxisAngle(_sxA, a); for (const o of [A, F]){ const y = o.position.y-SH[1]; o.quaternion.premultiply(_sx); o.position.y = SH[1]+y*c+z*s; o.position.z = y*s+z-z*c; } } else A.position.z = F.position.z = 0;      // (RTR68) up and out, clear of his cap
     if (e > 0){ const w = -(1.25*out+0.22*back), c = Math.cos(w), s = Math.sin(w), z = 0.15; _sx.setFromAxisAngle(_sxA, w); for (const o of [A, F]){ const y = o.position.y-SH[1]; o.quaternion.premultiply(_sx); o.position.y = SH[1]+y*c+z*s; o.position.z = y*s+z-z*c; } }
   }
+  if (fr > 0.02) hnd[H.side] = hnd[1-H.side];      // (RTR68) both reins in the other hand
   d.crop.rotation.z = 0.16 + 2.15*out + 2.05*back; d.crop.scale.setScalar(1+0.9*off);
   /* The reins, hand to bit, down the side of her neck. Both ends move — his
      hands with the crouch, the bit with her head — so they are aimed rather
@@ -8293,8 +8368,8 @@ function poseRider(u, w, drive, crop, sit, kk, go){
 }
 
 /* `go` is 0 standing square to 1 at the gallop; left out, he gallops */
-function poseHorse(h, phase, drive, crop, go, ease){
-  h.userData.ease = ease || 0;                          // (RTR63)
+function poseHorse(h, phase, drive, crop, go, past){
+  h.userData.past = past || 0;                          // (RTR63, 68) metres past the wire
   HORSE.setLevel(h, horseLevel(h));
   if (LOD_ON && !PF.on) HORSE.T.value = airTime() % 600;
   HORSE.gallop(h, phase, drive, crop, go);
@@ -10009,7 +10084,7 @@ function tryNudge(src, dir){
   if (!t || !roomFor(t, dir, pool.concat(src === me ? [] : [src]))) return null;
   src.nudgesLeft--; src.nudgesUsed++; src.nudgeCool = NUDGE_COOL;
   t.push = { dir, left: NUDGE_W };
-  t.tag = { by: src.k, t: runT, early: runT < NUDGE_EARLY, hit: t.k };   // (RTR47.6) hit: for the film
+  t.tag = { by: src.k, t: runT, early: runT < NUDGE_EARLY, hit: t.k, dir, at: standing() };   // (RTR47.6) hit: for the film
   if (t !== me){ t.holdT = 0; t.seek = 0; t.seekT = 0; t.slotO = null; t.slotT = 0; t.slotV = 0; }
   if (src === me || t === me) nudgeSound();
   return t;
@@ -10018,7 +10093,7 @@ function tryNudge(src, dir){
    separate(), which every way of running a race calls once a step — so it is
    also where the race's own clock, runT, is kept. */
 function stepPushes(dt){
-  runT += dt;
+  runT += dt; keepLately();                   // (RTR67)
   const all = [me].concat(rivals);
   for (const o of all){
     if (o.holdT > 0) o.holdT = Math.max(0, o.holdT - dt);
@@ -10056,7 +10131,7 @@ function noteCheck(v, b){
   if (b && fresh(b.tag) && b.tag.by !== v.k) tg = b.tag;
   else if (fresh(v.tag) && v.tag.by !== v.k) tg = v.tag;
   if (!tg) return;
-  INTERF.push({ by: tg.by, vic: v.k, early: tg.early, f: clamp(v.s/TOTAL, 0, 1), tn: tg.t,
+  INTERF.push({ dir: tg.dir, pull: hadReason(tg, v), by: tg.by, vic: v.k, early: tg.early, f: clamp(v.s/TOTAL, 0, 1), tn: tg.t,
                 hit: tg.hit, beh: b ? b.k : null, tc: runT });        // (RTR47.6) for the film
 }
 
@@ -10238,7 +10313,11 @@ function updateMeshes(dt){
   const stretch = clamp((me.s - (TOTAL-640))/400, 0, 1);
   const drive = clamp(me.ask + me.whipBoost*2.2 + stretch*0.55 - (me.hold||0)*0.85, -1, 1);
   const go = v => { const t = clamp(v/5, 0, 1); return t*t*(3 - 2*t); };      // (RTR48) from standing square to the full stride
-  const mine = easeAt(me.s - TOTAL);
+  const mine = me.s - TOTAL, over = mine > 0 || rivals.some(r => r.s > TOTAL);      // (RTR68)
+  if (over){ const salt = homeSalt([mountId].concat(rivals.map(r => r.id))), beat = rivals.some(r => r.finishT !== null && (me.finishT === null || r.finishT < me.finishT));
+    homeFor(myHorse, 0, salt, !beat); homeFor(myShadow, 0, salt, !beat);
+    const first = rivals.reduce((a, r) => r.finishT !== null && (!a || r.finishT < a.finishT) ? r : a, null);
+    rivals.forEach((r, i) => homeFor(r.mesh, i + 1, salt, r === first && beat)); }
   poseHorse(myHorse, me.phase, drive, me.whipSwing, go(me.v), mine);
   myShadow.position.copy(myHorse.position);
   myShadow.rotation.y = myHorse.rotation.y;
@@ -10266,7 +10345,7 @@ function updateMeshes(dt){
     r.mesh.position.set(p.x,0,p.z);
     r.mesh.rotation.y = yawOf(p.t);
     /* the rest of them go to work where their riders would */
-    poseHorse(r.mesh, r.phase, clamp((r.s - (TOTAL-640))/400, 0, 1)*0.85, 0, go(r.v), easeAt(r.s - TOTAL));
+    poseHorse(r.mesh, r.phase, clamp((r.s - (TOTAL-640))/400, 0, 1)*0.85, 0, go(r.v), r.s - TOTAL);
   }
   for (let i=0;i<PC;i++){
     if (dustLife[i]<=0){ dustPos[i*3+1]=-50; continue; }
@@ -10900,8 +10979,8 @@ function stewards(fin, interf){
     if (!e.early && behindL > DQ_LENGTHS) continue;
     e.counts = true;                                // (RTR47.6) the film plays this one up
     const had = rulings.find(x => x.off === off);
-    if (had){ if (vic.cross > had.vic.cross){ had.vic = vic; had.f = e.f; } }
-    else rulings.push({ off, vic, f: e.f });
+    if (had){ if (vic.cross > had.vic.cross){ had.vic = vic; had.f = e.f; had.pull = e.pull; } }
+    else rulings.push({ off, vic, f: e.f, pull: e.pull });
   }
   const order = fin.slice();
   rulings.sort((a, b) => a.off.cross - b.off.cross);
@@ -10910,7 +10989,7 @@ function stewards(fin, interf){
     order.splice(order.indexOf(ru.vic) + 1, 0, ru.off);
   }
   order.forEach((n, i) => { n.place = i+1; });
-  for (const ru of rulings) ru.off.dq = { from: ru.off.cross, vic: ru.vic, f: ru.f };
+  for (const ru of rulings) ru.off.dq = { from: ru.off.cross, vic: ru.vic, f: ru.f, pull: ru.pull };
   for (const n of order) if (!n.dq && n.place < n.cross){
     const by = rulings.find(ru => ru.off.cross < n.cross);
     n.placedBy = by ? by.off : null;
@@ -10922,7 +11001,7 @@ const asRun = n => n.cross && n.cross !== n.place ? Object.assign({}, n, { place
 const pgmName = n => 'No. ' + n.pgm + ', ' + titleCase(n.name);
 function stewardsLine(n){
   if (n.dq) return ' Disqualified for interfering with ' + titleCase(n.dq.vic.name)
-                 + ', who was forced to steady sharply, and placed ' + WORDS[n.place] + '.';
+                 + (n.dq.pull === false ? ', who was knocked off stride, and placed ' : ', who was forced to steady sharply, and placed ') + WORDS[n.place] + '.';
   if (n.placedBy) return ' Placed ' + WORDS[n.place] + ' through the disqualification of '
                        + titleCase(n.placedBy.name) + '.';
   return '';
@@ -10933,7 +11012,7 @@ function inquiryNote(rulings, interf){
   const txt = rulings.length
     ? rulings.map(ru => pgmName(ru.off) + ' (' + ru.off.jockey + '), was disqualified from '
         + WORDS[ru.off.cross] + ' and placed ' + WORDS[ru.off.place] + ' for interference with '
-        + pgmName(ru.vic) + ', who was forced to steady sharply, ' + spotOf(ru.f) + '.').join(' ')
+        + pgmName(ru.vic) + (ru.pull === false ? ', who was knocked off stride, ' : ', who was forced to steady sharply, ') + spotOf(ru.f) + '.').join(' ')
     : 'The stewards looked into interference ' + spotOf(interf[0].f)
       + ' and left the order of finish unchanged.';
   return '<p class="chnote"><b>STEWARDS’ INQUIRY.</b> ' + txt + '</p>';
@@ -11384,7 +11463,7 @@ function patrolFilms(head){
     const i0 = clamp(Math.round((e.tn - PAT_PRE)*PAT_HZ), 0, n - 1);
     const i1 = clamp(Math.round((e.tn + PAT_POST)*PAT_HZ), 0, n - 1);
     if (i1 - i0 < 8) continue;
-    films.push({ by: e.by, vic: e.vic, at: Math.round(e.tn*PAT_HZ) - i0, f: e.f,
+    films.push({ dir: e.dir, pull: e.pull, by: e.by, vic: e.vic, at: Math.round(e.tn*PAT_HZ) - i0, f: e.f,
                  hit: e.hit == null ? e.vic : e.hit, beh: e.beh, dq: !!e.counts,   // (RTR47.6)
                  ca: Math.round((e.tc == null ? e.tn : e.tc)*PAT_HZ) - i0,
                  s: P.s.map(a => a.slice(i0, i1 + 1)), w: P.w.map(a => a.slice(i0, i1 + 1)),
@@ -11550,6 +11629,7 @@ function openReplay(data, back){
   if (data.surf && data.surf !== SURF && TEX[data.surf]){ SURF = data.surf; applySurface(); }
   /* (RTR25) the same riders' faces as the race, where the replay names them (older ones don't) */
   /* (RTR28) and their saddle cloths, where the replay keeps the posts (older ones don't) */
+  RP.salt = homeSalt(data.ids);      // (RTR68)
   RP.horses = data.ids.map((id,k) => { const h = makeHorse(id, id, data.jk ? riderSeed(data.jk[k]) : undefined,
     data.pp ? clothOf(id, data.pp[k]) : null);
     scene.add(h); return h; });
@@ -11662,7 +11742,8 @@ function replayFrame(dt){
     const moved = RP.prevD[k] - d; RP.prevD[k] = d;
     if (moved > 0) RP.phase[k] = (RP.phase[k] + moved*(1 + p.t.curv*w)/h.userData.stride) % 1;
     else if (moved < 0) RP.prevD[k] = d;
-    poseHorse(h, RP.phase[k], 0.85, 0, undefined, easeAt(-d));   // a replay is always the stretch run, and then the pulling up
+    homeFor(h, k, RP.salt, k === RP.winK);
+    poseHorse(h, RP.phase[k], 0.85, 0, undefined, -d);   // a replay is always the stretch run, and then the pulling up
     if (!gone){ at.push({k, d, w, x:p.x, z:p.z, t:p.t}); if (d < leadD) leadD = d; }
   });
   const mine = at.find(a => a.k === 0);
@@ -11779,6 +11860,23 @@ const PAT_TOUCH = 0.74;      // m across, centre to centre: the riders' boots me
 const PAT_HEELS = 2.62;      // m along: nose to tail
 const PAT_DROP  = 2.4;       // m he loses to the check: a length
 const PAT_CLEAR = 2.5;       // m: the horses behind give way rather than be run through
+const PAT_REACT = 0.15;      // s from the slam to the check, for the horse slammed
+/* (RTR67) When the film shows the check, and behind whom: as soon as he has a
+   reason to pull up (pullReason), up to when the race logged it. null when he
+   never had one: then he is only knocked off his line. */
+function patWhy(F){
+  if (F.pull === false) return null;                // what the race saw settles it
+  const at = i => F.s.map((a, k) => a[i] == null || F.w[k][i] == null ? null : [a[i]/10, F.w[k][i]/20]);
+  const then = at(F.at), n = F.s[0].length, end = Math.min(n - 1, Math.max(F.ca, F.at + 1));
+  const w = i => { const v = F.w[F.hit][clamp(i, 0, n - 1)]; return v == null ? 0 : v; };
+  const dir = F.dir || Math.sign(w(F.at + 5) - w(F.at)) || 1;
+  for (let i = F.at + 1; i <= end; i++){
+    const dt = (i - F.at)/RP.hz, r = pullReason(then, at(i), F.by, F.hit, F.vic, dir, dt);
+    if (r) return { T: r.cross && F.hit === F.vic ? PAT_REACT : Math.max(dt, r.cross ? 0.3 : 0.45), k: r.k, cross: r.cross };
+  }
+  if (F.pull && F.beh != null) return { T: F.hit === F.vic ? PAT_REACT : Math.max((F.ca - F.at)/RP.hz, 0.45), k: F.beh, cross: true };
+  return null;
+}
 const patFxOut = { ds:[], dw:[], yaw:[], chk:[], on:false };
 function patFxFor(F){
   if (F.fx !== undefined) return F.fx;
@@ -11787,14 +11885,15 @@ function patFxFor(F){
   const W = k => { const v = fr(F.w[k], F.at); return v == null ? null : v/20; };
   const Wb = W(F.by), Wh = W(F.hit);
   const across = Wb == null || Wh == null ? 0 : Wh - Wb;
-  const fx = { sgn: Math.sign(across) || 1, need: Math.min(1.5, Math.max(0, Math.abs(across) - PAT_TOUCH)),
-               Tc: Math.max((F.ca - F.at)/RP.hz, 0.45), hs: 0, hw: 0 };
-  if (F.beh != null && F.beh !== F.vic){
-    const sb = fr(F.s[F.beh], F.ca), sv = fr(F.s[F.vic], F.ca);
-    const wb = fr(F.w[F.beh], F.ca), wv = fr(F.w[F.vic], F.ca);
+  const why = patWhy(F);
+  const fx = { why, sgn: Math.sign(across) || 1, need: Math.min(1.5, Math.max(0, Math.abs(across) - PAT_TOUCH)),
+               Tc: why ? why.T : 1e9, hs: 0, hw: 0, own: !!why && why.cross && F.hit === F.vic };
+  if (why && !why.cross){                           // (RTR67) put in another's path: up on his heels, and on his line
+    const ci = F.at + Math.round(fx.Tc*RP.hz), sb = fr(F.s[why.k], ci), sv = fr(F.s[F.vic], ci);
+    const wb = fr(F.w[why.k], ci), wv = fr(F.w[F.vic], ci);
     if (sb != null && sv != null && sb > sv){
       fx.hs = Math.min(3, Math.max(0, (sb - sv)/10 - PAT_HEELS));   // up on his heels
-      fx.hw = F.beh === F.by ? 0 : (wb - wv)/20*0.6;                // and on his line
+      fx.hw = (wb - wv)/20*0.6;
     }
   }
   return F.fx = fx;
@@ -11805,7 +11904,7 @@ function patFx(F, T){
   o.on = !!fx;
   if (!fx) return o;
   const Tc = fx.Tc;
-  if (!F.dq){ o.chk[F.vic] = 0.45*pBump(T, Tc - 0.1, Tc + 0.2, Tc + 1.5); return o; }
+  if (!F.dq){ if (fx.why) o.chk[F.vic] = 0.45*pBump(T, Tc - 0.1, Tc + 0.2, Tc + 1.5); return o; }
   /* the offender comes over, stays on him, and straightens up */
   if (F.hit !== F.by){
     const lug = (fx.need*pEase((T + 0.32)/0.32) + 0.45*pEase(T/0.25))*(1 - pEase((T - 0.35)/1.1));
@@ -11816,11 +11915,13 @@ function patFx(F, T){
     o.yaw[F.hit] += fx.sgn*0.20*pBump(T, 0, 0.18, 0.95);
     /* (RTR47.10) a bump alone doesn't bring his head up: only the check does */
   }
+  if (!fx.why) return o;                              // (RTR67) hit from the side: he runs on
   /* the horse checked: up on the heels, then snatched up, and a length gone */
   const up = pEase((T - (Tc - 0.5))/0.4);
   o.ds[F.vic] += fx.hs*up - (fx.hs + PAT_DROP)*pEase((T - Tc)/1.1);
   o.dw[F.vic] += fx.hw*up + fx.sgn*0.16*Math.sin(Math.max(0, T - Tc)*5)*pBump(T, Tc, Tc + 0.4, Tc + 2);
-  o.yaw[F.vic] += -fx.sgn*0.16*pBump(T, Tc, Tc + 0.2, Tc + 1.1);
+  const Ty = Tc + (fx.own ? 0.7 : 0);                 // (RTR66) knocked away first, then straightened
+  o.yaw[F.vic] += -fx.sgn*0.16*pBump(T, Ty, Ty + 0.2, Ty + 1.1);
   o.chk[F.vic] = pBump(T, Tc - 0.08, Tc + 0.14, Tc + 2.6);
   return o;
 }
@@ -11889,8 +11990,11 @@ function patThud(){
 function patSay(F, D, second){
   const no = k => 'No. ' + D.pp[k];
   if (F.hit == null) return no(F.by) + ' nudges No. ' + D.pp[F.vic];
+  const W = patFxFor(F).why;
+  if (second && !W) return no(F.vic) + (F.hit === F.vic && F.dq ? ' knocked off stride, runs on' : ' runs on');     // (RTR67)
   if (!F.dq) return second ? no(F.vic) + ' checks for room' : no(F.by) + ' nudges ' + no(F.hit);
   if (!second) return no(F.by) + ' bears ' + (patFxFor(F).sgn > 0 ? 'out' : 'in') + ', slams into ' + no(F.hit);
+  if (F.hit === F.vic && !W.cross) return no(F.vic) + ' forced into the path of ' + no(W.k) + ', steadied sharply';
   return (F.hit !== F.vic ? no(F.hit) + ' forced across ' + no(F.vic) + ' · ' : '')
        + no(F.vic) + ' steadied sharply, loses position';
 }
@@ -11919,7 +12023,7 @@ function patRestart(){
 function patStartShot(){
   const sh = patShot(), F = RP.data.films[sh.fi];
   RP.t = 0; RP.snap = true; RP.called = false;
-  RP.phase = F.ph.map(p => p/100);
+  RP.give = null; RP.phase = F.ph.map(p => p/100);
   RP.prevS = F.s.map(a => a[0]);
   RP.called2 = RP.fx1 = RP.fx2 = false; RP.puff = [null, null]; RP.gasp = 0;   // (RTR47.6)
   patPuffs.forEach(p => { p.visible = false; });
@@ -11944,6 +12048,7 @@ function openPatrol(data, back){
   RP.fog = [scene.fog.near, scene.fog.far];
   scene.fog.near = WX.rfn; scene.fog.far = WX.rff;
   if (data.surf && data.surf !== SURF && TEX[data.surf]){ SURF = data.surf; applySurface(); }
+  RP.salt = homeSalt(data.ids);      // (RTR68)
   RP.horses = data.ids.map((id, k) => { const h = makeHorse(id, id, data.jk ? riderSeed(data.jk[k]) : undefined,
     data.pp ? clothOf(id, data.pp[k]) : null); scene.add(h); return h; });
   RP.keepSpeed = RP.speed; RP.speed = 0.5;
@@ -11979,6 +12084,7 @@ function patrolFrame(dt){
     if (S[i0] == null || S[i1] == null) return;
     pos.push({ k, s: (S[i0] + (S[i1] - S[i0])*f)/10 + FX.ds[k], w: (W[i0] + (W[i1] - W[i0])*f)/20 + FX.dw[k] });
   });
+  const was = pos.map(q => ({ q, s: q.s }));          // (RTR66)
   if (FX.on && F.dq){                                 // nobody is run through
     pos.sort((a, b) => b.s - a.s);
     for (let j = 1; j < pos.length; j++) for (let i = 0; i < j; i++){
@@ -11986,6 +12092,11 @@ function patrolFrame(dt){
       if ((A.k === F.by && B.k === F.hit) || (A.k === F.hit && B.k === F.by)) continue;
       if (Math.abs(A.w - B.w) < 0.95 && A.s - B.s < PAT_CLEAR) B.s = A.s - PAT_CLEAR;
     }
+  }
+  const first = !RP.give; if (first) RP.give = [];
+  for (const { q, s } of was){                        // (RTR66) he eases back rather than jumping there
+    const want = s - q.s, g = first ? want : RP.give[q.k] || 0, n = g + (want - g)*(1 - Math.exp(-dt*RP.speed*8));
+    RP.give[q.k] = Math.abs(want - n) < 0.004 ? want : n; q.s = s - RP.give[q.k];
   }
   RP.horses.forEach(h => { h.visible = false; });
   for (const q of pos){
@@ -11997,7 +12108,8 @@ function patrolFrame(dt){
     const prev = RP.prevS[k]; RP.prevS[k] = s*10;
     const moved = prev == null ? 0 : s - prev/10;
     if (moved > 0) RP.phase[k] = (RP.phase[k] + (1 - 0.4*c)*moved*(1 + p.t.curv*w)/h.userData.stride) % 1;   // his stride breaks
-    poseHorse(h, RP.phase[k], 0.85, 0, undefined, easeAt(s - TOT));
+    homeFor(h, k, RP.salt, false);
+    poseHorse(h, RP.phase[k], 0.85, 0, undefined, s - TOT);
     if (c > 0 || h.userData.pn) patCheckPose(h, RP.phase[k], c);
     const a = { k, s, w, d: TOT - s, x: p.x, z: p.z, t: p.t };
     at.push(a);
@@ -12017,7 +12129,7 @@ function patrolFrame(dt){
       RP.puff[0] = { x: (off.x + hit.x)/2, z: (off.z + hit.z)/2, hx: hit.t.hx, hz: hit.t.hz };
     }
     if (!RP.fx2 && T >= Tc && vic){
-      RP.fx2 = true; RP.gasp = 1; if (RP.on){ patThud(); if (AC) clip('neigh', AC.currentTime, PAT_FAINT); }   // (RTR47.7) far off, barely there
+      RP.fx2 = true; RP.gasp = 1; if (RP.on){ if (!patFxFor(F).own) patThud(); if (AC) clip('neigh', AC.currentTime, PAT_FAINT); }   // (RTR47.7) far off, barely there
       RP.puff[1] = { x: vic.x + vic.t.hx, z: vic.z + vic.t.hz, hx: vic.t.hx, hz: vic.t.hz };
     }
     patPuff(patPuffs[0], RP.puff[0], T);
@@ -12073,7 +12185,7 @@ function patrolFrame(dt){
     rpCallEl.textContent = patSay(F, D, false);
   }
   /* (RTR47.6) and the moment he checks, once the first has been read */
-  if (F.hit != null && !RP.called2 && RP.called && T >= Math.max(patFxFor(F).Tc, 0.9)){
+  if (F.hit != null && !RP.called2 && RP.called && T >= Math.max(patFxFor(F).why ? patFxFor(F).Tc : 0, 0.9)){
     RP.called2 = true; RP.callT = 2.4/Math.max(0.5, RP.speed);
     rpCallEl.textContent = patSay(F, D, true);
   }
